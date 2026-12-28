@@ -23,6 +23,7 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
   const [openChat, setOpenChatState] = useState<string | null>(null)
+  const [recovery, setRecovery] = useState(false); const [newPass, setNewPass] = useState('')
   const setOpenChat = (id: string | null) => { setOpenChatState(id); if (id) localStorage.setItem('sapadulu-open-chat', id) }
 
   const loadProfile = useCallback(async (uid: string) => {
@@ -41,7 +42,7 @@ export default function App() {
       if (data.session?.user) await loadProfile(data.session.user.id)
       setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_e, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange(async (e, session) => { if (e === 'PASSWORD_RECOVERY') setRecovery(true)
       setUser(session?.user ?? null)
       if (session?.user) await loadProfile(session.user.id); else { setProfile(null); setIsAdmin(false) }
     })
@@ -57,6 +58,17 @@ export default function App() {
     </div></div>
   )
   if (loading) return <div className="entry"><div className="entry-card"><div className="logo">sapa<span>dulu</span>.</div><p className="muted">Memuat…</p></div></div>
+  if (recovery) return (
+    <div className="entry"><div className="entry-card">
+      <div className="logo">sapa<span>dulu</span>.</div>
+      <h2>Buat password baru</h2>
+      {notice && <div className="notice">{notice}</div>}
+      <label>Password baru</label>
+      <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Minimal 8 karakter" />
+      <button style={{ width: '100%', marginTop: 16 }} disabled={newPass.length < 8}
+        onClick={async () => { const { error } = await supabase!.auth.updateUser({ password: newPass }); if (error) setNotice('Gagal: ' + error.message); else { setRecovery(false); setNotice('Password berhasil diganti. Kamu sudah masuk.') } }}>Simpan password baru</button>
+    </div></div>
+  )
   if (!user) return <Entry setNotice={setNotice} notice={notice} />
   if (!profile) return <Onboarding user={user} onDone={() => loadProfile(user.id)} />
   if (openChat) return <ChatView chatId={openChat} me={profile} back={() => setOpenChat(null)} setNotice={setNotice} />
