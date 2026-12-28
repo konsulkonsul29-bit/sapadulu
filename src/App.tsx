@@ -494,7 +494,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
       {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending' || x.status === 'paid_claimed')} onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
     </div>
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
-      <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
+      <button onClick={() => { if (confirm('Tukar 40 Koin jadi SapaPlus 1 hari?')) act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!') }}>Tukar 40 Koin</button></div>
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
     {!!wallet?.purchases?.filter(p => p.status !== 'expired').length && <div className="card"><b>Riwayat pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => (
         <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
@@ -510,7 +510,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
     <div className="card hero"><h2>Dompet Koin Sapa</h2><p style={{ fontSize: 30, fontWeight: 900 }}>{wallet?.balance ?? 0} Koin</p>
       <p className="muted small">Buat stiker/Like spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p>
-      <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin jadi SapaPlus 1 hari</button></div>
+      <button onClick={() => { if (confirm('Tukar 40 Koin jadi SapaPlus 1 hari?')) act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!') }}>Tukar 40 Koin jadi SapaPlus 1 hari</button></div>
     <div className="price-grid">
       {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending' || x.status === 'paid_claimed')} onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
     </div>
