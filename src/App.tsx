@@ -165,7 +165,7 @@ function GuestTimer({ createdAt }: { createdAt: string }) {
   const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), sec = Math.floor(left % 60000 / 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (<div className="notice">⏳ Mode tamu berakhir dalam <b>{pad(h)}:{pad(m)}:{pad(sec)}</b>
-    <button className="small" style={{ marginLeft: 10 }} onClick={async () => { sessionStorage.setItem('sapadulu-hide-guest','1'); await supabase!.auth.signOut() }}>Daftar akun di sini</button>
+    <button className="small" style={{ marginLeft: 10 }} onClick={async () => { if (!confirm('Akun tamu ini akan hilang dan tidak bisa balik lagi. Lanjut daftar akun?')) return; sessionStorage.setItem('sapadulu-hide-guest','1'); await supabase!.auth.signOut() }}>Daftar akun di sini</button>
     <br /><span className="small">Daftar biar akunmu tidak hilang setelah 24 jam.</span></div>)
 }
 
