@@ -80,7 +80,7 @@ export default function App() {
         {isPlus(profile) && <span className="badge">SapaPlus aktif</span>}
       </div>
       {notice && <div className="notice">{notice} <button className="small ghost" onClick={() => setNotice('')}>Tutup</button></div>}
-      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => { sessionStorage.setItem('sapadulu-section', 'filter'); setTab('aku') }} />}
+      {tab === 'sapa' && <SapaTab profile={profile} isAdmin={isAdmin} openChat={setOpenChat} setNotice={setNotice} goPlus={() => { sessionStorage.setItem('sapadulu-section', 'filter'); setTab('aku') }} goAdmin={() => { sessionStorage.setItem('sapadulu-section', 'admin'); setTab('aku') }} />}
       {tab === 'lingkar' && <LingkarTab openChat={setOpenChat} />}
       {tab === 'aku' && <AkuTab profile={profile} isAdmin={isAdmin} reload={() => loadProfile(user.id)} setNotice={setNotice} />}
       <nav className="tabs"><div>
@@ -183,7 +183,7 @@ function GuestTimer({ createdAt }: { createdAt: string }) {
     <br /><span className="small">Daftar biar akunmu tidak hilang setelah 24 jam.</span></div>)
 }
 
-function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; openChat: (id: string) => void; setNotice: (s: string) => void; goPlus: () => void }) {
+function SapaTab({ profile, isAdmin, openChat, setNotice, goPlus, goAdmin }: { profile: Profile; isAdmin: boolean; openChat: (id: string) => void; setNotice: (s: string) => void; goPlus: () => void; goAdmin: () => void }) {
   const [searching, setSearching] = useState(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   const stop = async () => {
@@ -202,6 +202,15 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
   }
   useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
   const [pendingPay, setPendingPay] = useState<{ transfer_amount: number; status: string; kind: string } | null>(null)
+  const [adminPending, setAdminPending] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) return
+    const check = async () => {
+      const { data } = await supabase!.rpc('admin_list_purchases')
+      setAdminPending((data ?? []).filter((x: { status: string }) => x.status === 'paid_claimed').length)
+    }
+    check(); const t = setInterval(check, 30000); return () => clearInterval(t)
+  }, [isAdmin])
   const [activeChat, setActiveChat] = useState<{ id: string; label: string } | null>(null)
   useEffect(() => {
     const cid = localStorage.getItem('sapadulu-open-chat')
@@ -216,6 +225,11 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
   }, [])
   return (
     <>
+      {adminPending > 0 && (
+        <button onClick={goAdmin} style={{ width: '100%', textAlign: 'left', background: '#ffe9e9', border: '2px solid #e5484d', borderRadius: 18, padding: '14px 18px', marginBottom: 14, cursor: 'pointer', fontSize: 16 }}>
+          🛠️ <b>Ada {adminPending} pengajuan menunggu konfirmasi</b><br /><span className="muted small">Ada pembeli yang sudah bayar dan minta diproses. Klik untuk cek Panel Admin ›</span>
+        </button>
+      )}
       {activeChat && (
         <button onClick={() => openChat(activeChat.id)} style={{ width: '100%', textAlign: 'left', background: '#e8f8ee', border: '2px solid #34c759', borderRadius: 18, padding: '14px 18px', marginBottom: 14, cursor: 'pointer', fontSize: 16 }}>
           💬 <b>Chat masih berjalan</b><br /><span className="muted small">Kamu lagi ngobrol dengan {activeChat.label}. Klik untuk lanjut ngobrol ›</span>
@@ -438,7 +452,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
   const [adminPending, setAdminPending] = useState(0)
   useEffect(() => {
     const target = sessionStorage.getItem('sapadulu-section')
-    if (target === 'plus' || target === 'filter') { setSection(target); sessionStorage.removeItem('sapadulu-section') }
+    if (target === 'plus' || target === 'filter' || target === 'admin') { setSection(target); sessionStorage.removeItem('sapadulu-section') }
   }, [])
   useEffect(() => {
     if (!isAdmin) return
