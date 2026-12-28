@@ -324,7 +324,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
   const send = async (body: string, kind = 'text') => {
     if (!body.trim()) return
     const { error } = await supabase!.rpc('send_message', { p_chat: chatId, p_body: body, p_kind: kind })
-    if (error) setNotice(error.message); else { setText(''); load() }
+    if (error) setNotice(error.message.includes('Pesan ditolak') ? 'Pesan ditolak karena tidak boleh kirim link atau kata kasar.' : error.message); else { setText(''); load() }
   }
   const act = async (fn: string, args: Record<string, unknown>, ok: string) => {
     const { error } = await supabase!.rpc(fn, args)
