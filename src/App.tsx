@@ -357,6 +357,13 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
     </div>
   )
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
+  if (p.status === 'paid_claimed') return (
+    <div className="card" style={{ textAlign: 'center' }}>
+      <h2>⏳ Menunggu admin</h2>
+      <p>Pengajuan <b>{rp(p.transfer_amount)}</b> sudah kamu konfirmasi.<br />
+      <span className="muted small">Admin sedang mencocokkan dengan mutasi QRIS. Biasanya beberapa menit pada jam aktif, manfaatmu aktif otomatis setelah disetujui.</span></p>
+    </div>
+  )
   return (
     <div className="card" style={{ textAlign: 'center' }}>
       <h2>Bayar pakai QRIS</h2>
@@ -445,7 +452,13 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     </div>
     <div className="card"><b>Riwayat</b>
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
-      {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
+      {!!wallet?.purchases?.filter(p => p.status !== 'expired').length && <><b>Pengajuan pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => (
+        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
+          <span>{p.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'}<br /><span className="muted small">{rp(p.transfer_amount)}</span></span>
+          <span className="badge" style={{ background: p.status === 'approved' ? '#dff5df' : p.status === 'rejected' ? '#ffe1e1' : '#fff3c4' }}>
+            {p.status === 'approved' ? '✅ Aktif' : p.status === 'rejected' ? '❌ Ditolak' : p.status === 'paid_claimed' ? '⏳ Tunggu admin' : '🕒 Belum bayar'}
+          </span>
+        </div>))}</>}
     </div>
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
   </>)
