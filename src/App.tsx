@@ -544,8 +544,10 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [purchases, setPurchases] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
   const load = useCallback(async () => {
-    const { data } = await supabase!.rpc('admin_list_purchases'); setPurchases(data ?? [])
-    const { data: r } = await supabase!.rpc('admin_list_reports'); setReports(r ?? [])
+    const { data, error } = await supabase!.rpc('admin_list_purchases')
+    if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
+    const { data: r, error: e2 } = await supabase!.rpc('admin_list_reports')
+    if (e2) setNotice('Gagal memuat report: ' + e2.message); setReports(r ?? [])
   }, [])
   useEffect(() => { load() }, [load])
   const decide = async (id: string, approve: boolean) => {
