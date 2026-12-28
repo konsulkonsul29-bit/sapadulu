@@ -296,7 +296,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <button className="ghost small" onClick={back}>‹ Kembali</button>
         <div style={{ textAlign: 'center' }}>
           <b>{partner?.label ?? '…'}</b>{partner?.is_plus && <> <span className="badge">Plus</span></>}
-          <div className="muted small">{anon ? 'Anonim' : `@${partner?.username ?? ''}${partner?.age ? ` · ${partner.age} tahun` : ''}${partner?.online ? ' · Online' : ''}${partner?.streak_days && partner.streak_days > 1 ? ` · 🔥 ${partner.streak_days} hari` : ''}`}</div>
+          <div className="muted small">{anon ? `Anonim${partner?.city ? ` · ${partner.city}` : ''}` : `@${partner?.username ?? ''}${partner?.age ? ` · ${partner.age} tahun` : ''}${partner?.online ? ' · Online' : ''}${partner?.streak_days && partner.streak_days > 1 ? ` · 🔥 ${partner.streak_days} hari` : ''}`}</div>
         </div>
         {anon && !ended
           ? <button className="danger small" onClick={async () => { await act('end_chat', { p_chat: chatId }, 'Chat diakhiri.'); setEnded(true) }}>Akhiri</button>
