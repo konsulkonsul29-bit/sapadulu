@@ -339,8 +339,8 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
 
 type Wallet = { balance: number; plus_until: string | null; ledger: { amount: number; reason: string; created_at: string }[]; purchases: { id: string; kind: string; package: string; transfer_amount: number; status: string; expires_at: string }[] }
 
-function QrisPay({ wallet }: { wallet: Wallet | null }) {
-  const pending = wallet?.purchases?.filter(p => p.status === 'pending') ?? []
+function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; setNotice?: (s: string) => void; reloadWallet?: () => void }) {
+  const pending = wallet?.purchases?.filter(p => p.status === 'pending' || p.status === 'paid_claimed') ?? []
   const [left, setLeft] = useState(0)
   const exp = pending[0]?.expires_at
   useEffect(() => {
@@ -358,6 +358,15 @@ function QrisPay({ wallet }: { wallet: Wallet | null }) {
       <span className="muted small">Nominal unik, jangan dibulatkan.</span><br /><b style={{ fontSize: 20 }}>⏳ Sisa waktu bayar {mm}:{ss}</b></p>
       <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
       <button className="ghost small" onClick={() => navigator.clipboard?.writeText(String(p.transfer_amount))}>📋 Salin nominal {rp(p.transfer_amount)}</button>
+      {p.status === 'pending' ? (
+        <p><button onClick={async () => {
+          const { error } = await supabase!.rpc('mark_purchase_paid', { p_id: p.id })
+          if (error) setNotice?.(error.message)
+          else { setNotice?.('Konfirmasi terkirim. Tunggu admin memproses pembayaranmu ya, biasanya beberapa menit pada jam aktif.'); reloadWallet?.() }
+        }}>✅ Saya Sudah Bayar, Konfirmasi</button></p>
+      ) : (
+        <p className="badge" style={{ background: '#fff3c4', padding: '8px 14px' }}>⏳ Konfirmasi diterima, tunggu admin memproses pembayaranmu</p>
+      )}
       <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun, masukkan nominal persis seperti di atas (kode uniknya jangan diubah, itu penanda pembayaranmu). Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu, biasanya dalam beberapa menit pada jam aktif. Simpan bukti bayarnya ya.</p>
     </div>
   )
@@ -373,7 +382,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     let prev = -1
     const check = async () => {
       const { data } = await supabase!.rpc('admin_list_purchases')
-      const n = (data ?? []).filter((x: { status: string }) => x.status === 'pending').length
+      const n = (data ?? []).filter((x: { status: string }) => x.status === 'pending' || x.status === 'paid_claimed').length
       setAdminPending(n)
       if (prev >= 0 && n > prev && 'Notification' in window && Notification.permission === 'granted') {
         new Notification('SapaDulu: ada pengajuan pembayaran baru', { body: `${n} pengajuan menunggu konfirmasi di Panel Admin.` })
@@ -405,11 +414,11 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card hero"><h2>SapaPlus</h2>
       <p>{isPlus(profile) ? `Aktif sampai ${new Date(profile.plus_until!).toLocaleDateString('id-ID')}` : 'Filter gender, filter kota, prioritas antrean, badge, dan Mode Senyap.'}</p></div>
     <div className="price-grid">
-      {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending')} onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
+      {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending' || x.status === 'paid_claimed')} onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
     </div>
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
       <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
-    <QrisPay wallet={wallet} />
+    <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
     <p className="muted small">Pembayaran via QRIS: ajukan paket, scan QRIS, transfer nominal unik persis, admin konfirmasi dana masuk, SapaPlus aktif.</p>
   </>)
 
@@ -418,13 +427,13 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card hero"><h2>Dompet Koin Sapa</h2><p style={{ fontSize: 30, fontWeight: 900 }}>{wallet?.balance ?? 0} Koin</p>
       <p className="muted small">Buat stiker/kudos spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p></div>
     <div className="price-grid">
-      {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending')} onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
+      {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending' || x.status === 'paid_claimed')} onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
     </div>
     <div className="card"><b>Riwayat</b>
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
       {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
     </div>
-    <QrisPay wallet={wallet} />
+    <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
   </>)
 
   if (section === 'harian') return (<>
@@ -563,9 +572,9 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     {!purchases.length && <p className="muted">Belum ada pembelian.</p>}
     {purchases.map(p => (
       <div key={p.id} className="card">
-        <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status}</span></p>
+        <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status === 'paid_claimed' ? 'sudah bayar, cek mutasi' : p.status}</span></p>
         <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}</p>
-        {p.status === 'pending' && <div className="row">
+        {(p.status === 'pending' || p.status === 'paid_claimed') && <div className="row">
           <button className="small" onClick={() => decide(p.id, true)}>Dana Masuk, Aktifkan</button>
           <button className="small danger" onClick={() => decide(p.id, false)}>Tolak</button>
         </div>}
