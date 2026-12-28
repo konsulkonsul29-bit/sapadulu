@@ -357,7 +357,8 @@ function QrisPay({ wallet }: { wallet: Wallet | null }) {
       <p>Transfer tepat <b style={{ fontSize: 22 }}>{rp(p.transfer_amount)}</b><br />
       <span className="muted small">Nominal unik, jangan dibulatkan.</span><br /><b style={{ fontSize: 20 }}>⏳ Sisa waktu bayar {mm}:{ss}</b></p>
       <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
-      <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun. Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu. Simpan bukti bayarnya ya.</p>
+      <button className="ghost small" onClick={() => navigator.clipboard?.writeText(String(p.transfer_amount))}>📋 Salin nominal {rp(p.transfer_amount)}</button>
+      <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun, masukkan nominal persis seperti di atas (kode uniknya jangan diubah, itu penanda pembayaranmu). Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu, biasanya dalam beberapa menit pada jam aktif. Simpan bukti bayarnya ya.</p>
     </div>
   )
 }
@@ -366,6 +367,21 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
   const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'admin' | 'info'>('menu')
+  const [adminPending, setAdminPending] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) return
+    let prev = -1
+    const check = async () => {
+      const { data } = await supabase!.rpc('admin_list_purchases')
+      const n = (data ?? []).filter((x: { status: string }) => x.status === 'pending').length
+      setAdminPending(n)
+      if (prev >= 0 && n > prev && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('SapaDulu: ada pengajuan pembayaran baru', { body: `${n} pengajuan menunggu konfirmasi di Panel Admin.` })
+      }
+      prev = n
+    }
+    check(); const t = setInterval(check, 30000); return () => clearInterval(t)
+  }, [isAdmin])
   const loadWallet = useCallback(async () => {
     const { data } = await supabase!.rpc('my_wallet')
     if (data?.[0]) setWallet(data[0] as Wallet)
@@ -461,7 +477,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
         <span style={{ flex: 1 }}><b>{label}</b><br /><span className="muted small">{sub}</span></span><span>›</span>
       </button>
     ))}
-    {isAdmin && <button className="list-item" onClick={() => setSection('admin')}><span style={{ flex: 1 }}><b>🛠️ Panel Admin</b><br /><span className="muted small">Konfirmasi pembelian &amp; report</span></span><span>›</span></button>}
+    {isAdmin && <button className="list-item" onClick={() => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); setSection('admin') }}><span style={{ flex: 1 }}><b>🛠️ Panel Admin</b> {adminPending > 0 && <span className="badge" style={{ background: '#e5484d', color: '#fff' }}>{adminPending} menunggu</span>}<br /><span className="muted small">Konfirmasi pembelian &amp; report</span></span><span>›</span></button>}
   </>)
 }
 
