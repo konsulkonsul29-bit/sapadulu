@@ -341,13 +341,21 @@ type Wallet = { balance: number; plus_until: string | null; ledger: { amount: nu
 
 function QrisPay({ wallet }: { wallet: Wallet | null }) {
   const pending = wallet?.purchases?.filter(p => p.status === 'pending') ?? []
+  const [left, setLeft] = useState(0)
+  const exp = pending[0]?.expires_at
+  useEffect(() => {
+    if (!exp) return
+    const tick = () => setLeft(Math.max(0, Math.floor((new Date(exp).getTime() - Date.now()) / 1000)))
+    tick(); const t = setInterval(tick, 1000); return () => clearInterval(t)
+  }, [exp])
   if (!pending.length) return null
   const p = pending[0]
+  const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
   return (
     <div className="card" style={{ textAlign: 'center' }}>
       <h2>Bayar pakai QRIS</h2>
       <p>Transfer tepat <b style={{ fontSize: 22 }}>{rp(p.transfer_amount)}</b><br />
-      <span className="muted small">Nominal unik, jangan dibulatkan. Batas bayar {new Date(p.expires_at).toLocaleString('id-ID')}.</span></p>
+      <span className="muted small">Nominal unik, jangan dibulatkan.</span><br /><b style={{ fontSize: 20 }}>⏳ Sisa waktu bayar {mm}:{ss}</b></p>
       <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
       <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun. Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu. Simpan bukti bayarnya ya.</p>
     </div>
@@ -381,7 +389,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card hero"><h2>SapaPlus</h2>
       <p>{isPlus(profile) ? `Aktif sampai ${new Date(profile.plus_until!).toLocaleDateString('id-ID')}` : 'Filter gender, filter kota, prioritas antrean, badge, dan Mode Senyap.'}</p></div>
     <div className="price-grid">
-      {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
+      {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending')} onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
     </div>
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
       <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
@@ -394,7 +402,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card hero"><h2>Dompet Koin Sapa</h2><p style={{ fontSize: 30, fontWeight: 900 }}>{wallet?.balance ?? 0} Koin</p>
       <p className="muted small">Buat stiker/kudos spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p></div>
     <div className="price-grid">
-      {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
+      {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending')} onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
     </div>
     <div className="card"><b>Riwayat</b>
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
