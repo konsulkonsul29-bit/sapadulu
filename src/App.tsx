@@ -108,7 +108,7 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
           {mode === 'masuk' ? 'Masuk' : 'Buat Akun'}</button>
         {mode === 'masuk' && <>
           <p className="small"><a href="#" onClick={e => { e.preventDefault(); setMode('daftar') }}>Buat akun gratis</a>{' · '}
-            <a href="#" onClick={async e => { e.preventDefault(); if (email.includes('@')) await run(() => supabase!.auth.resetPasswordForEmail(email), 'Link ganti password terkirim ke email.') }}>Lupa password?</a></p>
+            <a href="#" onClick={async e => { e.preventDefault(); if (!email.includes('@')) setNotice('Isi email kamu dulu di atas, lalu klik Lupa password lagi.'); else await run(() => supabase!.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }), 'Link ganti password terkirim ke email. Cek inbox, Spam, dan Promosi.') }}>Lupa password?</a></p>
         </>}
         {mode === 'daftar' && <p className="small">Sudah punya akun? <a href="#" onClick={e => { e.preventDefault(); setMode('masuk') }}>Masuk</a></p>}
       </>
