@@ -138,6 +138,7 @@ function Onboarding({ user, onDone }: { user: User; onDone: () => void }) {
     <div className="shell">
       <div className="logo">sapa<span>dulu</span>.</div>
       <div className="card">
+        <button className="ghost small" onClick={async () => { await supabase!.auth.signOut() }}>← Kembali</button>
         <h2>Kenalan dulu dikit</h2>
         <p className="muted">Di chat anonim, lawan cuma lihat gender dan umur persis kamu. Nama baru terbuka kalau saling jadi Teman.</p>
         {err && <div className="notice error">{err}</div>}
