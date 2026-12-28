@@ -83,7 +83,6 @@ export default function App() {
 function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) => void }) {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
-  const [otpStep, setOtpStep] = useState(false); const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const run = async (fn: () => Promise<{ error: { message: string } | null }>, ok: string) => {
     setBusy(true); const { error } = await fn(); setBusy(false)
@@ -97,14 +96,7 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
       <button className="ghost" style={{ width: '100%' }} disabled={busy}
         onClick={() => run(() => supabase!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }), 'Mengalihkan ke Google…')}>Lanjut dengan Google</button>
       <p className="muted small" style={{ textAlign: 'center' }}>— atau —</p>
-      {otpStep ? (<>
-        <label>Kode dari email</label>
-        <input inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="8 digit kode" />
-        <p className="muted small">Cek inbox, Spam, dan Promosi ya.</p>
-        <button style={{ width: '100%' }} disabled={busy || code.length < 6}
-          onClick={() => run(() => supabase!.auth.verifyOtp({ email, token: code, type: 'email' }), 'Berhasil masuk!')}>Masuk</button>
-        <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setOtpStep(false)}>Ganti email</button>
-      </>) : (<>
+      <>
         <label>Email</label>
         <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="email@kamu.com" />
         <label>Password</label>
@@ -115,14 +107,11 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
             : run(() => supabase!.auth.signUp({ email, password }), 'Akun dibuat. Cek email buat konfirmasi, lalu masuk lagi di sini.')}>
           {mode === 'masuk' ? 'Masuk' : 'Buat Akun'}</button>
         {mode === 'masuk' && <>
-          <button className="ghost" style={{ width: '100%', marginTop: 8 }} disabled={busy || !email.includes('@')}
-            onClick={async () => { await run(() => supabase!.auth.signInWithOtp({ email }), 'Kode terkirim ke email kamu.'); setOtpStep(true) }}>
-            Kirim Kode ke Email</button>
           <p className="small"><a href="#" onClick={e => { e.preventDefault(); setMode('daftar') }}>Buat akun gratis</a>{' · '}
             <a href="#" onClick={async e => { e.preventDefault(); if (email.includes('@')) await run(() => supabase!.auth.resetPasswordForEmail(email), 'Link ganti password terkirim ke email.') }}>Lupa password?</a></p>
         </>}
         {mode === 'daftar' && <p className="small">Sudah punya akun? <a href="#" onClick={e => { e.preventDefault(); setMode('masuk') }}>Masuk</a></p>}
-      </>)}
+      </>
       <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
         onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun (24 jam)</button>
       <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa jadi Teman atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
