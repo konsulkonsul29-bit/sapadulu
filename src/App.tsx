@@ -256,7 +256,7 @@ function SapaTab({ profile, isAdmin, openChat, setNotice, goPlus, goAdmin }: { p
         <div className="spread"><div><b>Atur Sapaan</b>
           <p className="muted small" style={{ margin: 0 }}>{isPlus(profile)
             ? `Filter: ${profile.filter_gender ?? 'semua gender'} · ${profile.filter_city ?? 'semua kota'} · Mode Senyap ${profile.silent_mode ? 'aktif' : 'mati'}`
-            : 'Filter gender, filter kota, dan Mode Senyap khusus SapaPlus.'}</p></div>
+            : 'Mau chat sama perempuan saja atau sekota saja? Aktifkan filter SapaPlus, mulai Rp10.000.'}</p></div>
           <button className="small" onClick={goPlus}>{isPlus(profile) ? 'Atur' : 'SapaPlus'}</button></div>
       </div>
       <div className="card"><b>Aturan main</b>
