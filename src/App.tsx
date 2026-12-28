@@ -22,7 +22,8 @@ export default function App() {
   const [tab, setTab] = useState<'sapa' | 'lingkar' | 'aku'>('sapa')
   const [notice, setNotice] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
-  const [openChat, setOpenChat] = useState<string | null>(null)
+  const [openChat, setOpenChatState] = useState<string | null>(() => localStorage.getItem('sapadulu-open-chat'))
+  const setOpenChat = (id: string | null) => { setOpenChatState(id); if (id) localStorage.setItem('sapadulu-open-chat', id); else localStorage.removeItem('sapadulu-open-chat') }
 
   const loadProfile = useCallback(async (uid: string) => {
     if (!supabase) return
