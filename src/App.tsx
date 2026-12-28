@@ -366,7 +366,7 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
       <button className="ghost small" onClick={() => navigator.clipboard?.writeText(String(p.transfer_amount))}>📋 Salin nominal {rp(p.transfer_amount)}</button>
       {p.status === 'pending' ? (
         <div>
-          <p className="muted small">Upload screenshot bukti bayar (wajib, maks 2 MB):</p>
+          <p className="muted small">Upload screenshot bukti bayar asli (wajib, maks 2 MB). Bukti palsu atau klik sudah bayar tanpa transfer akan ditolak admin dan akunmu diblokir membeli 1 jam, tiga kali palsu 7 hari.</p>
           <input type="file" accept="image/*" id={`proof-${p.id}`} />
           <p><button onClick={async () => {
             const f = (document.getElementById(`proof-${p.id}`) as HTMLInputElement)?.files?.[0]
