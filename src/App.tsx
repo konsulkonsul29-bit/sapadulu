@@ -350,6 +350,12 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
   }, [exp])
   if (!pending.length) return null
   const p = pending[0]
+  if (p.status === 'pending' && exp && left === 0 && new Date(exp).getTime() < Date.now()) return (
+    <div className="card" style={{ textAlign: 'center' }}>
+      <h2>Waktu pembayaran habis</h2>
+      <p className="muted">Pengajuan {rp(p.transfer_amount)} sudah kedaluwarsa dan dihapus dari daftar. Silakan ajukan paket lagi kalau masih mau beli.</p>
+    </div>
+  )
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
   return (
     <div className="card" style={{ textAlign: 'center' }}>
@@ -431,7 +437,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     </div>
     <div className="card"><b>Riwayat</b>
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
-      {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
+      {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
     </div>
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
   </>)
