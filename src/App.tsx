@@ -6,7 +6,7 @@ type Profile = {
   id: string; username: string; display_name: string; birth_date: string; gender: string
   city: string; vibe: string[]; is_guest: boolean; plus_until: string | null
   badge_visible: boolean; silent_mode: boolean; filter_gender: string | null; filter_city: string | null
-  show_online: boolean; notify_messages: boolean; safety_score: number; violation_points: number
+  show_online: boolean; notify_messages: boolean; safety_score: number; violation_points: number; created_at: string
 }
 type ChatRow = { chat_id: string; kind: string; status: string; partner_label: string; username: string | null; age: number | null; online: boolean; streak_days: number; last_body: string | null; last_at: string | null }
 type Partner = { chat_id: string; kind: string; status: string; match_reason: string; partner_id: string; label: string; username: string | null; age: number | null; gender: string | null; city: string | null; vibe: string[]; is_plus: boolean; online: boolean; streak_days: number }
@@ -22,7 +22,7 @@ export default function App() {
   const [tab, setTab] = useState<'sapa' | 'lingkar' | 'aku'>('sapa')
   const [notice, setNotice] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
-  const [openChat, setOpenChatState] = useState<string | null>(() => localStorage.getItem('sapadulu-open-chat'))
+  const [openChat, setOpenChatState] = useState<string | null>(null)
   const setOpenChat = (id: string | null) => { setOpenChatState(id); if (id) localStorage.setItem('sapadulu-open-chat', id) }
 
   const loadProfile = useCallback(async (uid: string) => {
@@ -205,6 +205,7 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
       )}
       <div className="card hero">
         <h2>Siapa yang akan kamu sapa hari ini?</h2>
+        {profile.is_guest && <p className="notice">⏳ Mode tamu: sisa waktu {Math.max(0, Math.ceil((new Date(profile.created_at).getTime() + 24*3600*1000 - Date.now())/3600000))} jam lagi. Daftar akun biar tidak hilang.</p>}
         <p className="muted">Matching acak, anonim. Lawan cuma lihat gender dan umur persis kamu{isPlus(profile) && profile.silent_mode ? ' — Mode Senyap kamu aktif, jadi keduanya disembunyikan' : ''}.</p>
         {searching ? (<>
           <p><b>Lagi nyari lawan ngobrol…</b></p>
