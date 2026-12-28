@@ -1,0 +1,535 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { supabase, supabaseReady, rp, ageOf, ICEBREAKERS, VIBES, PLUS_PACKAGES, COIN_PACKAGES, CHECKIN_REWARDS } from './lib'
+
+type Profile = {
+  id: string; username: string; display_name: string; birth_date: string; gender: string
+  city: string; vibe: string[]; is_guest: boolean; plus_until: string | null
+  badge_visible: boolean; silent_mode: boolean; filter_gender: string | null; filter_city: string | null
+  show_online: boolean; notify_messages: boolean; safety_score: number; violation_points: number
+}
+type ChatRow = { chat_id: string; kind: string; status: string; partner_label: string; username: string | null; age: number | null; online: boolean; streak_days: number; last_body: string | null; last_at: string | null }
+type Partner = { chat_id: string; kind: string; status: string; match_reason: string; partner_id: string; label: string; username: string | null; age: number | null; gender: string | null; city: string | null; vibe: string[]; is_plus: boolean; online: boolean; streak_days: number }
+type Msg = { id: string; chat_id: string; sender: string; body: string; kind: string; created_at: string }
+type FriendReq = { id: string; chat_id: string; from_user: string; to_user: string; status: string }
+
+const isPlus = (p: Profile | null) => !!p?.plus_until && new Date(p.plus_until) > new Date()
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<'sapa' | 'lingkar' | 'aku'>('sapa')
+  const [notice, setNotice] = useState('')
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [openChat, setOpenChat] = useState<string | null>(null)
+
+  const loadProfile = useCallback(async (uid: string) => {
+    if (!supabase) return
+    const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
+    setProfile((data as Profile) ?? null)
+    const { data: adm } = await supabase.rpc('is_admin')
+    setIsAdmin(!!adm)
+    supabase.rpc('touch_presence').then(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) { setLoading(false); return }
+    supabase.auth.getSession().then(async ({ data }) => {
+      setUser(data.session?.user ?? null)
+      if (data.session?.user) await loadProfile(data.session.user.id)
+      setLoading(false)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange(async (_e, session) => {
+      setUser(session?.user ?? null)
+      if (session?.user) await loadProfile(session.user.id); else { setProfile(null); setIsAdmin(false) }
+    })
+    const t = setInterval(() => { supabase?.rpc('touch_presence').then(() => {}) }, 60000)
+    return () => { sub.subscription.unsubscribe(); clearInterval(t) }
+  }, [loadProfile])
+
+  if (!supabaseReady) return (
+    <div className="entry"><div className="entry-card">
+      <div className="logo">sapa<span>dulu</span>.</div>
+      <p className="tagline">Sapa dulu aja, kenalan belakangan.</p>
+      <div className="notice">⚠️ Aplikasi belum tersambung ke server. Isi <b>VITE_SUPABASE_URL</b> dan <b>VITE_SUPABASE_ANON_KEY</b> di Vercel (lihat supabase/README.md), lalu deploy ulang.</div>
+    </div></div>
+  )
+  if (loading) return <div className="entry"><div className="entry-card"><div className="logo">sapa<span>dulu</span>.</div><p className="muted">Memuat…</p></div></div>
+  if (!user) return <Entry setNotice={setNotice} notice={notice} />
+  if (!profile) return <Onboarding user={user} onDone={() => loadProfile(user.id)} />
+  if (openChat) return <ChatView chatId={openChat} me={profile} back={() => setOpenChat(null)} setNotice={setNotice} />
+
+  return (
+    <div className="shell">
+      <div className="topbar">
+        <div className="logo">sapa<span>dulu</span>.</div>
+        {isPlus(profile) && <span className="badge">SapaPlus aktif</span>}
+      </div>
+      {notice && <div className="notice">{notice} <button className="small ghost" onClick={() => setNotice('')}>Tutup</button></div>}
+      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => setTab('aku')} />}
+      {tab === 'lingkar' && <LingkarTab openChat={setOpenChat} />}
+      {tab === 'aku' && <AkuTab profile={profile} isAdmin={isAdmin} reload={() => loadProfile(user.id)} setNotice={setNotice} />}
+      <nav className="tabs"><div>
+        <button className={tab === 'sapa' ? 'on' : ''} onClick={() => setTab('sapa')}>💬 Sapa</button>
+        <button className={tab === 'lingkar' ? 'on' : ''} onClick={() => setTab('lingkar')}>⭕ Lingkar</button>
+        <button className={tab === 'aku' ? 'on' : ''} onClick={() => setTab('aku')}>🙂 Aku</button>
+      </div></nav>
+    </div>
+  )
+}
+
+function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) => void }) {
+  const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
+  const [otpStep, setOtpStep] = useState(false); const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (fn: () => Promise<{ error: { message: string } | null }>, ok: string) => {
+    setBusy(true); const { error } = await fn(); setBusy(false)
+    setNotice(error ? 'Gagal: ' + error.message : ok)
+  }
+  return (
+    <div className="entry"><div className="entry-card">
+      <div className="logo">sapa<span>dulu</span>.</div>
+      <p className="tagline">Sapa dulu aja, kenalan belakangan. Khusus 18+.</p>
+      {notice && <div className="notice">{notice}</div>}
+      <button className="ghost" style={{ width: '100%' }} disabled>Lanjut dengan Google — belum aktif</button>
+      <p className="muted small" style={{ textAlign: 'center' }}>— atau —</p>
+      {otpStep ? (<>
+        <label>Kode dari email</label>
+        <input inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="8 digit kode" />
+        <p className="muted small">Cek inbox, Spam, dan Promosi ya.</p>
+        <button style={{ width: '100%' }} disabled={busy || code.length < 6}
+          onClick={() => run(() => supabase!.auth.verifyOtp({ email, token: code, type: 'email' }), 'Berhasil masuk!')}>Masuk</button>
+        <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setOtpStep(false)}>Ganti email</button>
+      </>) : (<>
+        <label>Email</label>
+        <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="email@kamu.com" />
+        <label>Password</label>
+        <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimal 8 karakter" />
+        <button style={{ width: '100%', marginTop: 16 }} disabled={busy || !email.includes('@') || password.length < 8}
+          onClick={() => mode === 'masuk'
+            ? run(() => supabase!.auth.signInWithPassword({ email, password }), 'Berhasil masuk!')
+            : run(() => supabase!.auth.signUp({ email, password }), 'Akun dibuat. Cek email buat konfirmasi, lalu masuk lagi di sini.')}>
+          {mode === 'masuk' ? 'Masuk' : 'Buat Akun'}</button>
+        {mode === 'masuk' && <>
+          <button className="ghost" style={{ width: '100%', marginTop: 8 }} disabled={busy || !email.includes('@')}
+            onClick={async () => { await run(() => supabase!.auth.signInWithOtp({ email }), 'Kode terkirim ke email kamu.'); setOtpStep(true) }}>
+            Kirim Kode ke Email</button>
+          <p className="small"><a href="#" onClick={e => { e.preventDefault(); setMode('daftar') }}>Buat akun gratis</a>{' · '}
+            <a href="#" onClick={async e => { e.preventDefault(); if (email.includes('@')) await run(() => supabase!.auth.resetPasswordForEmail(email), 'Link ganti password terkirim ke email.') }}>Lupa password?</a></p>
+        </>}
+        {mode === 'daftar' && <p className="small">Sudah punya akun? <a href="#" onClick={e => { e.preventDefault(); setMode('masuk') }}>Masuk</a></p>}
+      </>)}
+      <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
+        onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun</button>
+      <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa Simpan ke Lingkar atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu.</p>
+    </div></div>
+  )
+}
+
+function Onboarding({ user, onDone }: { user: User; onDone: () => void }) {
+  const guest = user.is_anonymous ?? false
+  const [f, setF] = useState({ name: '', username: '', birth: '', gender: 'perempuan', city: '' })
+  const [vibe, setVibe] = useState<string[]>([])
+  const [err, setErr] = useState('')
+  const submit = async () => {
+    if (ageOf(f.birth) < 18) { setErr('SapaDulu khusus 18 tahun ke atas ya.'); return }
+    const { error } = await supabase!.rpc('upsert_profile', {
+      p_username: f.username.toLowerCase(), p_display_name: f.name, p_birth_date: f.birth,
+      p_gender: f.gender, p_city: f.city, p_vibe: vibe, p_is_guest: guest,
+    })
+    if (error) setErr(error.message.includes('duplicate') ? 'Username sudah dipakai, coba yang lain.' : error.message)
+    else onDone()
+  }
+  return (
+    <div className="shell">
+      <div className="logo">sapa<span>dulu</span>.</div>
+      <div className="card">
+        <h2>Kenalan dulu dikit</h2>
+        <p className="muted">Di chat anonim, lawan cuma lihat gender dan umur persis kamu. Nama baru terbuka kalau saling Simpan ke Lingkar.</p>
+        {err && <div className="notice error">{err}</div>}
+        <label>Nama tampil</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+        <label>Username</label><input value={f.username} onChange={e => setF({ ...f, username: e.target.value.toLowerCase() })} placeholder="3–20 karakter, huruf kecil/angka/_.-" />
+        <label>Tanggal lahir</label><input type="date" value={f.birth} onChange={e => setF({ ...f, birth: e.target.value })} />
+        <label>Gender</label>
+        <select value={f.gender} onChange={e => setF({ ...f, gender: e.target.value })}>
+          <option value="perempuan">Perempuan</option><option value="laki-laki">Laki-laki</option>
+        </select>
+        <p className="muted small">Tanggal lahir dan gender terkunci setelah disimpan.</p>
+        <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} placeholder="Contoh: Jakarta" />
+        <label>Tag vibe kamu</label>
+        <div>{VIBES.map(v => <span key={v} className={'chip' + (vibe.includes(v) ? ' on' : '')}
+          onClick={() => setVibe(vibe.includes(v) ? vibe.filter(x => x !== v) : [...vibe, v].slice(0, 5))}>{v}</span>)}</div>
+        <button style={{ width: '100%', marginTop: 18 }} disabled={!f.name || f.username.length < 3 || !f.birth} onClick={submit}>Simpan &amp; Mulai</button>
+      </div>
+    </div>
+  )
+}
+
+function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; openChat: (id: string) => void; setNotice: (s: string) => void; goPlus: () => void }) {
+  const [searching, setSearching] = useState(false)
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const stop = async () => {
+    if (timer.current) clearInterval(timer.current); timer.current = null; setSearching(false)
+    await supabase!.rpc('cancel_queue')
+  }
+  const start = async () => {
+    setSearching(true)
+    const tryMatch = async () => {
+      const { data, error } = await supabase!.rpc('enqueue_match')
+      if (error) { setNotice(error.message); stop(); return }
+      if (data) { if (timer.current) clearInterval(timer.current); setSearching(false); openChat(data as string) }
+    }
+    await tryMatch()
+    timer.current = setInterval(tryMatch, 3000)
+  }
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
+  return (
+    <>
+      <div className="card hero">
+        <h2>Siapa yang akan kamu sapa hari ini?</h2>
+        <p className="muted">Matching acak, anonim. Lawan cuma lihat gender dan umur persis kamu{isPlus(profile) && profile.silent_mode ? ' — Mode Senyap kamu aktif, jadi keduanya disembunyikan' : ''}.</p>
+        {searching ? (<>
+          <p><b>Lagi nyari lawan ngobrol…</b></p>
+          <p className="muted small">{isPlus(profile) ? 'SapaPlus: kamu prioritas antrean.' : 'SapaPlus bikin kamu prioritas antrean.'}</p>
+          <button className="danger" onClick={stop}>Batalkan</button>
+        </>) : <button className="dark" style={{ fontSize: 19, padding: '16px 40px' }} onClick={start}>Mulai chat</button>}
+      </div>
+      <div className="card">
+        <div className="spread"><div><b>Atur Sapaan</b>
+          <p className="muted small" style={{ margin: 0 }}>{isPlus(profile)
+            ? `Filter: ${profile.filter_gender ?? 'semua gender'} · ${profile.filter_city ?? 'semua kota'} · Mode Senyap ${profile.silent_mode ? 'aktif' : 'mati'}`
+            : 'Filter gender, filter kota, dan Mode Senyap khusus SapaPlus.'}</p></div>
+          <button className="small" onClick={goPlus}>{isPlus(profile) ? 'Atur' : 'SapaPlus'}</button></div>
+      </div>
+      <div className="card"><b>Aturan main</b>
+        <p className="muted small">Jangan bagikan data pribadi atau link. Chat anonim yang berakhir tidak bisa dibuka lagi, kecuali sudah saling Simpan ke Lingkar. Report dan block tersedia di dalam chat.</p></div>
+    </>
+  )
+}
+
+function LingkarTab({ openChat }: { openChat: (id: string) => void }) {
+  const [rows, setRows] = useState<ChatRow[]>([])
+  const load = useCallback(async () => {
+    const { data } = await supabase!.rpc('my_chats')
+    setRows(((data as ChatRow[]) ?? []).filter(r => r.kind === 'friend'))
+  }, [])
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [load])
+  const stale = (r: ChatRow) => !r.last_at || Date.now() - new Date(r.last_at).getTime() > 3 * 864e5
+  return (
+    <>
+      <h2>Lingkar kamu</h2>
+      <p className="muted">Teman yang saling Simpan ke Lingkar. Chat-nya permanen, bisa lanjut kapan saja.</p>
+      {!rows.length && <div className="card"><p>Belum ada teman di Lingkar. Ngobrol dulu di tab Sapa, lalu ajak Simpan ke Lingkar.</p></div>}
+      {rows.map(r => (
+        <button key={r.chat_id} className="list-item" onClick={() => openChat(r.chat_id)}>
+          <span className="avatar">{r.partner_label.slice(0, 1).toUpperCase()}{r.online && <span className="dot" />}</span>
+          <span style={{ flex: 1 }}>
+            <b>{r.partner_label}</b>{r.username ? ` · @${r.username}` : ''}{r.age ? ` · ${r.age} tahun` : ''}
+            <br /><span className="muted small">{r.last_body ?? 'Mulai ngobrol yuk'}{r.streak_days > 1 ? ` · 🔥 streak ${r.streak_days} hari` : ''}{stale(r) ? ' · Sapa lagi yuk, sudah lama nggak ngobrol' : ''}</span>
+          </span>
+          <span className="muted small">{r.online ? 'Online' : ''}</span>
+        </button>
+      ))}
+    </>
+  )
+}
+
+function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile; back: () => void; setNotice: (s: string) => void }) {
+  const [partner, setPartner] = useState<Partner | null>(null)
+  const [msgs, setMsgs] = useState<Msg[]>([])
+  const [text, setText] = useState('')
+  const [req, setReq] = useState<FriendReq | null>(null)
+  const [ended, setEnded] = useState(false)
+  const bottom = useRef<HTMLDivElement>(null)
+
+  const load = useCallback(async () => {
+    const { data: p } = await supabase!.rpc('chat_partner', { p_chat: chatId })
+    if (p?.[0]) { setPartner(p[0] as Partner); setEnded((p[0] as Partner).status === 'ended') }
+    const { data: m } = await supabase!.from('messages').select('*').eq('chat_id', chatId).order('created_at')
+    setMsgs((m as Msg[]) ?? [])
+    const { data: r } = await supabase!.from('friend_requests').select('*').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(1)
+    setReq((r?.[0] as FriendReq) ?? null)
+  }, [chatId])
+
+  useEffect(() => {
+    load()
+    const ch = supabase!.channel('chat-' + chatId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: `chat_id=eq.${chatId}` }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chats', filter: `id=eq.${chatId}` }, load)
+      .subscribe()
+    const t = setInterval(load, 10000)
+    return () => { supabase!.removeChannel(ch); clearInterval(t) }
+  }, [chatId, load])
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
+
+  const send = async (body: string, kind = 'text') => {
+    if (!body.trim()) return
+    const { error } = await supabase!.rpc('send_message', { p_chat: chatId, p_body: body, p_kind: kind })
+    if (error) setNotice(error.message); else { setText(''); load() }
+  }
+  const act = async (fn: string, args: Record<string, unknown>, ok: string) => {
+    const { error } = await supabase!.rpc(fn, args)
+    setNotice(error ? error.message : ok); load()
+  }
+  const anon = partner?.kind === 'anon'
+  return (
+    <div className="chat-wrap">
+      <div className="spread" style={{ padding: '6px 0' }}>
+        <button className="ghost small" onClick={back}>‹ Kembali</button>
+        <div style={{ textAlign: 'center' }}>
+          <b>{partner?.label ?? '…'}</b>{partner?.is_plus && <> <span className="badge">Plus</span></>}
+          <div className="muted small">{anon ? 'Anonim' : `@${partner?.username ?? ''}${partner?.age ? ` · ${partner.age} tahun` : ''}${partner?.online ? ' · Online' : ''}${partner?.streak_days && partner.streak_days > 1 ? ` · 🔥 ${partner.streak_days} hari` : ''}`}</div>
+        </div>
+        {anon && !ended
+          ? <button className="danger small" onClick={async () => { await act('end_chat', { p_chat: chatId }, 'Chat diakhiri.'); setEnded(true) }}>Akhiri</button>
+          : <span style={{ width: 70 }} />}
+      </div>
+      {anon && partner?.match_reason && <div className="system">✨ Kenapa kalian disapa-kan: {partner.match_reason}</div>}
+      <div className="msgs">
+        <div className="system">🔒 Jangan bagikan data pribadi, nomor HP, atau link. Link dan kata kasar otomatis ditolak.</div>
+        {msgs.map(m => (
+          <div key={m.id} className={'bubble' + (m.sender === me.id ? ' me' : '')}>
+            {m.kind === 'sticker' ? '🌟 ' : m.kind === 'kudos' ? '👏 ' : ''}{m.body}
+            <span className="time">{new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}{m.sender === me.id ? ' ✓' : ''}</span>
+          </div>
+        ))}
+        <div ref={bottom} />
+      </div>
+      {anon && !ended && (
+        <div className="row" style={{ padding: '6px 0' }}>
+          {req?.status === 'pending'
+            ? <span className="chip">⏳ Menunggu jawaban Simpan ke Lingkar… kalau chat berakhir, permintaan batal otomatis.</span>
+            : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Permintaan Simpan ke Lingkar terkirim.')}>➕ Simpan ke Lingkar</button>}
+          <button className="small ghost" onClick={() => send(ICEBREAKERS[Math.floor(Math.random() * ICEBREAKERS.length)], 'icebreaker')}>🎣 Pancingan obrolan</button>
+          <button className="small ghost" onClick={() => { const r = prompt('Alasan report:'); if (r) act('report_user', { p_chat: chatId, p_reason: r }, 'Report terkirim, terima kasih.') }}>🚩 Report</button>
+          <button className="small ghost" onClick={() => { if (confirm('Block lawan ini? Chat akan berakhir.')) act('block_user', { p_chat: chatId }, 'Sudah diblokir.') }}>⛔ Block</button>
+        </div>
+      )}
+      {req?.status === 'pending' && req.to_user === me.id && (
+        <div className="notice">Lawan mengajak Simpan ke Lingkar. Kalau diterima, nama terbuka dan chat jadi permanen.
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="small" onClick={() => act('respond_friend', { p_request: req.id, p_accept: true }, 'Sekarang kalian satu Lingkar!')}>Terima</button>
+            <button className="small ghost" onClick={() => act('respond_friend', { p_request: req.id, p_accept: false }, 'Permintaan ditolak.')}>Tolak</button>
+          </div></div>
+      )}
+      {ended ? (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <p><b>Chat berakhir.</b> Gimana ngobrolnya?</p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button className="small" onClick={() => act('give_kudos', { p_chat: chatId, p_special: false }, 'Kudos terkirim 👏')}>👏 Kasih Kudos</button>
+            <button className="small ghost" onClick={() => act('give_kudos', { p_chat: chatId, p_special: true }, 'Kudos spesial terkirim 🌟')}>🌟 Kudos spesial · 5 Koin</button>
+            <button className="small dark" onClick={back}>Cari lawan baru</button>
+          </div>
+        </div>
+      ) : (
+        <div className="composer">
+          <button className="ghost" title="Stiker spesial 5 Koin" onClick={() => send('Stiker spesial buat kamu!', 'sticker')}>🌟</button>
+          <input value={text} onChange={e => setText(e.target.value)} placeholder="Tulis pesan…"
+            onKeyDown={e => { if (e.key === 'Enter') send(text) }} />
+          <button onClick={() => send(text)} disabled={!text.trim()}>Kirim</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+type Wallet = { balance: number; plus_until: string | null; ledger: { amount: number; reason: string; created_at: string }[]; purchases: { id: string; kind: string; package: string; transfer_amount: number; status: string; expires_at: string }[] }
+
+function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isAdmin: boolean; reload: () => void; setNotice: (s: string) => void }) {
+  const [wallet, setWallet] = useState<Wallet | null>(null)
+  const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
+  const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'admin' | 'info'>('menu')
+  const loadWallet = useCallback(async () => {
+    const { data } = await supabase!.rpc('my_wallet')
+    if (data?.[0]) setWallet(data[0] as Wallet)
+    const { data: c } = await supabase!.from('checkins').select('checkin_date,day_index').order('checkin_date', { ascending: false }).limit(7)
+    setCheckins(c ?? [])
+  }, [])
+  useEffect(() => { loadWallet() }, [loadWallet])
+  const act = async (fn: string, args: Record<string, unknown>, ok: string) => {
+    const { data, error } = await supabase!.rpc(fn, args)
+    setNotice(error ? error.message : ok); loadWallet(); reload(); return data
+  }
+  const buy = async (kind: string, pkg: string) => {
+    const data = await act('create_purchase', { p_kind: kind, p_package: pkg }, '')
+    if (data) setNotice(`Pengajuan dibuat. Transfer tepat ${rp(data.transfer_amount)} via QRIS yang dikirim admin lewat chat, sebelum ${new Date(data.expires_at).toLocaleString('id-ID')}. Setelah admin konfirmasi dana masuk, ${kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'} langsung aktif. QRIS memang tidak dipajang publik demi keamanan.`)
+  }
+  const today = new Date().toISOString().slice(0, 10)
+  const claimedToday = checkins.some(c => c.checkin_date === today)
+
+  if (section === 'plus') return (<>
+    <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
+    <div className="card hero"><h2>SapaPlus</h2>
+      <p>{isPlus(profile) ? `Aktif sampai ${new Date(profile.plus_until!).toLocaleDateString('id-ID')}` : 'Filter gender, filter kota, prioritas antrean, badge, dan Mode Senyap.'}</p></div>
+    <div className="price-grid">
+      {PLUS_PACKAGES.map(p => <button key={p.id} className="price-card" onClick={() => buy('plus', p.id)}><b>{p.label}</b><br />{rp(p.price)}</button>)}
+    </div>
+    <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
+      <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
+    <p className="muted small">Pembayaran manual via QRIS admin: ajukan paket, admin kirim QRIS lewat chat, transfer nominal unik persis, admin konfirmasi, SapaPlus aktif.</p>
+  </>)
+
+  if (section === 'koin') return (<>
+    <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
+    <div className="card hero"><h2>Dompet Koin Sapa</h2><p style={{ fontSize: 30, fontWeight: 900 }}>{wallet?.balance ?? 0} Koin</p>
+      <p className="muted small">Buat stiker/kudos spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p></div>
+    <div className="price-grid">
+      {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
+    </div>
+    <div className="card"><b>Riwayat</b>
+      {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
+      {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
+    </div>
+  </>)
+
+  if (section === 'harian') return (<>
+    <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
+    <div className="card"><h2>Sapa Harian</h2>
+      <p className="muted small">Check-in tiap hari, koin naik terus. Bolos sehari, balik ke hari ke-1.</p>
+      <div className="checkin">{CHECKIN_REWARDS.map((r, i) => {
+        const done = checkins.some(c => c.day_index === i + 1)
+        return <div key={i} className={done ? 'done' : ''}>Hari {i + 1}<br /><b>+{r}</b></div>
+      })}</div>
+      <button style={{ width: '100%', marginTop: 16 }} disabled={claimedToday}
+        onClick={() => act('claim_checkin', {}, 'Koin Sapa Harian masuk!')}>{claimedToday ? 'Sudah check-in hari ini' : 'Check-in sekarang'}</button>
+    </div>
+    <div className="card"><b>Misi ringan hari ini</b>
+      {[['sapa_baru', 'Sapa 1 orang baru'], ['kasih_kudos', 'Kasih 1 Kudos'], ['chat_lingkar', 'Chat teman di Lingkar']].map(([id, label]) => (
+        <p key={id} className="spread"><span>{label} · +2 Koin</span>
+          <button className="small" onClick={() => act('claim_mission', { p_mission: id }, 'Misi diklaim, +2 Koin!')}>Klaim</button></p>
+      ))}
+    </div>
+  </>)
+
+  if (section === 'atur') return <Settings profile={profile} reload={reload} setNotice={setNotice} back={() => setSection('menu')} />
+  if (section === 'admin' && isAdmin) return <AdminPanel setNotice={setNotice} back={() => setSection('menu')} />
+  if (section === 'info') return (<>
+    <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
+    <div className="card"><h2>Syarat, Privasi &amp; Panduan Komunitas</h2>
+      <p><b>18+ saja.</b> SapaDulu untuk pengguna 18 tahun ke atas.</p>
+      <p><b>Anonim bertahap.</b> Di chat anonim lawan hanya melihat gender dan umur persis (Mode Senyap SapaPlus menyembunyikannya). Nama dan username baru terbuka setelah saling Simpan ke Lingkar.</p>
+      <p><b>Dilarang:</b> membagikan data pribadi orang lain, link promosi/spam, pelecehan, konten seksual dengan anak, penipuan. Pelanggaran kena poin, Skor Aman turun, dan akun bisa diblokir.</p>
+      <p><b>Data:</b> chat anonim yang berakhir tidak ditampilkan lagi. Kamu bisa menghapus akun dan datamu dari Pengaturan.</p>
+      <p><b>Pembayaran:</b> SapaPlus dan Koin Sapa dibayar manual via QRIS admin dengan nominal unik. Aktif setelah admin mengonfirmasi dana masuk.</p>
+      <p className="muted small">Dokumen ini ringkasan awal; sebelum rilis publik, lengkapi dengan syarat &amp; kebijakan privasi resmi.</p>
+    </div>
+  </>)
+
+  return (<>
+    <div className="card" style={{ textAlign: 'center' }}>
+      <span className="avatar" style={{ margin: '0 auto', width: 72, height: 72, fontSize: 30 }}>{profile.display_name.slice(0, 1).toUpperCase()}</span>
+      <h2 style={{ marginBottom: 0 }}>{profile.display_name} {isPlus(profile) && profile.badge_visible && <span className="badge">Plus</span>}</h2>
+      <p className="muted">@{profile.username} · {ageOf(profile.birth_date)} tahun{profile.city ? ` · ${profile.city}` : ''}{profile.is_guest ? ' · Tamu' : ''}</p>
+      <p>{profile.vibe.map(v => <span key={v} className="chip on">{v}</span>)}</p>
+      <p className="muted small">🛡️ Skor Aman <b>{profile.safety_score}/100</b> · Poin pelanggaran {profile.violation_points}</p>
+    </div>
+    {([['plus', '⭐ SapaPlus', isPlus(profile) ? 'Aktif' : 'Filter, prioritas, Mode Senyap'],
+       ['koin', '🪙 Dompet Koin Sapa', `${wallet?.balance ?? 0} Koin`],
+       ['harian', '📅 Sapa Harian', claimedToday ? 'Sudah check-in' : 'Klaim koin hari ini'],
+       ['atur', '⚙️ Pengaturan', 'Profil, privasi, akun'],
+       ['info', '📜 Syarat & Panduan', 'Aturan main SapaDulu']] as const).map(([id, label, sub]) => (
+      <button key={id} className="list-item" onClick={() => setSection(id)}>
+        <span style={{ flex: 1 }}><b>{label}</b><br /><span className="muted small">{sub}</span></span><span>›</span>
+      </button>
+    ))}
+    {isAdmin && <button className="list-item" onClick={() => setSection('admin')}><span style={{ flex: 1 }}><b>🛠️ Panel Admin</b><br /><span className="muted small">Konfirmasi pembelian &amp; report</span></span><span>›</span></button>}
+  </>)
+}
+
+function Settings({ profile, reload, setNotice, back }: { profile: Profile; reload: () => void; setNotice: (s: string) => void; back: () => void }) {
+  const [f, setF] = useState({ name: profile.display_name, username: profile.username, city: profile.city, vibe: profile.vibe })
+  const [pref, setPref] = useState({ badge: profile.badge_visible, silent: profile.silent_mode, fg: profile.filter_gender ?? '', fc: profile.filter_city ?? '', online: profile.show_online, notify: profile.notify_messages })
+  const saveProfile = async () => {
+    const { error } = await supabase!.rpc('upsert_profile', {
+      p_username: f.username, p_display_name: f.name, p_birth_date: profile.birth_date,
+      p_gender: profile.gender, p_city: f.city, p_vibe: f.vibe, p_is_guest: profile.is_guest })
+    setNotice(error ? error.message : 'Profil tersimpan.'); reload()
+  }
+  const savePref = async (next = pref) => {
+    const { error } = await supabase!.rpc('set_preferences', {
+      p_badge_visible: next.badge, p_silent_mode: next.silent, p_filter_gender: next.fg || null,
+      p_filter_city: next.fc || null, p_show_online: next.online, p_notify: next.notify })
+    if (error) setNotice(error.message); else reload()
+  }
+  const Toggle = ({ label, val, onChange }: { label: string; val: boolean; onChange: (v: boolean) => void }) => (
+    <div className="toggle"><span>{label}</span>
+      <button className={'switch' + (val ? ' on' : '')} onClick={() => onChange(!val)}><i /></button></div>
+  )
+  return (<>
+    <button className="ghost small" onClick={back}>‹ Kembali</button>
+    <div className="card"><h2>Edit profil</h2>
+      <label>Nama tampil</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+      <label>Username</label><input value={f.username} onChange={e => setF({ ...f, username: e.target.value.toLowerCase() })} />
+      <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} />
+      <p className="muted small">Tanggal lahir ({profile.birth_date}) dan gender terkunci.</p>
+      <label>Tag vibe</label>
+      <div>{VIBES.map(v => <span key={v} className={'chip' + (f.vibe.includes(v) ? ' on' : '')}
+        onClick={() => setF({ ...f, vibe: f.vibe.includes(v) ? f.vibe.filter(x => x !== v) : [...f.vibe, v].slice(0, 5) })}>{v}</span>)}</div>
+      <button style={{ width: '100%', marginTop: 14 }} onClick={saveProfile}>Simpan profil</button>
+    </div>
+    <div className="card"><h2>Atur Sapaan &amp; privasi</h2>
+      {!isPlus(profile) && <p className="muted small">Filter gender/kota dan Mode Senyap khusus SapaPlus.</p>}
+      <label>Filter gender lawan</label>
+      <select value={pref.fg} onChange={e => { const n = { ...pref, fg: e.target.value }; setPref(n); savePref(n) }}>
+        <option value="">Semua</option><option value="perempuan">Perempuan</option><option value="laki-laki">Laki-laki</option>
+      </select>
+      <label>Filter kota lawan</label>
+      <input value={pref.fc} onChange={e => setPref({ ...pref, fc: e.target.value })} placeholder="Kosongkan untuk semua kota" />
+      <button className="small" style={{ marginTop: 8 }} onClick={() => savePref()}>Simpan filter kota</button>
+      <Toggle label="Mode Senyap (sembunyikan gender + umur)" val={pref.silent} onChange={v => { const n = { ...pref, silent: v }; setPref(n); savePref(n) }} />
+      <Toggle label="Tampilkan badge SapaPlus" val={pref.badge} onChange={v => { const n = { ...pref, badge: v }; setPref(n); savePref(n) }} />
+      <Toggle label="Tampilkan status online ke Lingkar" val={pref.online} onChange={v => { const n = { ...pref, online: v }; setPref(n); savePref(n) }} />
+      <Toggle label="Notifikasi pesan teman" val={pref.notify} onChange={v => { const n = { ...pref, notify: v }; setPref(n); savePref(n) }} />
+    </div>
+    <div className="card"><h2>Akun</h2>
+      <div className="row">
+        <button className="ghost" onClick={async () => { await supabase!.auth.signOut() }}>Keluar</button>
+        <button className="danger" onClick={async () => {
+          if (!confirm('Hapus akun dan semua datamu? Tidak bisa dibatalkan.')) return
+          const { error } = await supabase!.rpc('delete_my_data')
+          if (error) setNotice(error.message); else await supabase!.auth.signOut()
+        }}>Hapus akun</button>
+      </div>
+      <p className="muted small">Butuh bantuan? Hubungi admin lewat chat pembelian atau email yang tertera di Syarat &amp; Panduan.</p>
+    </div>
+  </>)
+}
+
+function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back: () => void }) {
+  const [purchases, setPurchases] = useState<any[]>([])
+  const [reports, setReports] = useState<any[]>([])
+  const load = useCallback(async () => {
+    const { data } = await supabase!.rpc('admin_list_purchases'); setPurchases(data ?? [])
+    const { data: r } = await supabase!.rpc('admin_list_reports'); setReports(r ?? [])
+  }, [])
+  useEffect(() => { load() }, [load])
+  const decide = async (id: string, approve: boolean) => {
+    const { error } = await supabase!.rpc('admin_decide_purchase', { p_id: id, p_approve: approve })
+    setNotice(error ? error.message : approve ? 'Pembelian disetujui, manfaat aktif.' : 'Pembelian ditolak.'); load()
+  }
+  return (<>
+    <button className="ghost small" onClick={back}>‹ Kembali</button>
+    <h2>Panel Admin</h2>
+    <p className="muted small">Cocokkan nominal unik dengan mutasi QRIS resmi, bukan screenshot. Setujui hanya kalau dana benar-benar masuk.</p>
+    <button className="small ghost" onClick={load}>Refresh</button>
+    <h3>Pembelian</h3>
+    {!purchases.length && <p className="muted">Belum ada pembelian.</p>}
+    {purchases.map(p => (
+      <div key={p.id} className="card">
+        <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status}</span></p>
+        <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}</p>
+        {p.status === 'pending' && <div className="row">
+          <button className="small" onClick={() => decide(p.id, true)}>Dana Masuk, Aktifkan</button>
+          <button className="small danger" onClick={() => decide(p.id, false)}>Tolak</button>
+        </div>}
+      </div>
+    ))}
+    <h3>Report</h3>
+    {!reports.length && <p className="muted">Belum ada report.</p>}
+    {reports.map(r => <div key={r.id} className="card"><p><b>@{r.reporter}</b> melaporkan <b>@{r.reported}</b>: {r.reason}</p>
+      <p className="muted small">{new Date(r.created_at).toLocaleString('id-ID')} · {r.status}</p></div>)}
+  </>)
+}
