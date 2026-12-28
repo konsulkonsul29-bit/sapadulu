@@ -440,6 +440,13 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
       <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
+    {!!wallet?.purchases?.filter(p => p.status !== 'expired').length && <div className="card"><b>Riwayat pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => (
+        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
+          <span>{p.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'}<br /><span className="muted small">{rp(p.transfer_amount)}</span></span>
+          <span className="badge" style={{ background: p.status === 'approved' ? '#dff5df' : p.status === 'rejected' ? '#ffe1e1' : '#fff3c4' }}>
+            {p.status === 'approved' ? '✅ Aktif' : p.status === 'rejected' ? '❌ Ditolak' : p.status === 'paid_claimed' ? '⏳ Tunggu admin' : '🕒 Belum bayar'}
+          </span>
+        </div>))}</div>}
     <p className="muted small">Pembayaran via QRIS: ajukan paket, scan QRIS, transfer nominal unik persis, admin konfirmasi dana masuk, SapaPlus aktif.</p>
   </>)
 
