@@ -112,8 +112,8 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
         </>}
         {mode === 'daftar' && <p className="small">Sudah punya akun? <a href="#" onClick={e => { e.preventDefault(); setMode('masuk') }}>Masuk</a></p>}
       </>
-      <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
-        onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun (24 jam)</button>
+      {!sessionStorage.getItem('sapadulu-hide-guest') && <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
+        onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun (24 jam)</button>}
       <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa jadi Teman atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
     </div></div>
   )
@@ -165,7 +165,7 @@ function GuestTimer({ createdAt }: { createdAt: string }) {
   const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), sec = Math.floor(left % 60000 / 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (<div className="notice">⏳ Mode tamu berakhir dalam <b>{pad(h)}:{pad(m)}:{pad(sec)}</b>
-    <button className="small" style={{ marginLeft: 10 }} onClick={async () => { await supabase!.auth.signOut() }}>Daftar akun di sini</button>
+    <button className="small" style={{ marginLeft: 10 }} onClick={async () => { sessionStorage.setItem('sapadulu-hide-guest','1'); await supabase!.auth.signOut() }}>Daftar akun di sini</button>
     <br /><span className="small">Daftar biar akunmu tidak hilang setelah 24 jam.</span></div>)
 }
 
