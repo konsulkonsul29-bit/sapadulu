@@ -112,6 +112,7 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
         </>}
         {mode === 'daftar' && <p className="small">Sudah punya akun? <a href="#" onClick={e => { e.preventDefault(); setMode('masuk') }}>Masuk</a></p>}
       </>
+      {sessionStorage.getItem('sapadulu-hide-guest') && <p className="small" style={{ textAlign: 'center' }}><a href="#" onClick={e => { e.preventDefault(); sessionStorage.removeItem('sapadulu-hide-guest'); location.reload() }}>Kembali coba tanpa akun</a></p>}
       {!sessionStorage.getItem('sapadulu-hide-guest') && <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
         onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun (24 jam)</button>}
       <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa jadi Teman atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
