@@ -67,7 +67,7 @@ export default function App() {
         {isPlus(profile) && <span className="badge">SapaPlus aktif</span>}
       </div>
       {notice && <div className="notice">{notice} <button className="small ghost" onClick={() => setNotice('')}>Tutup</button></div>}
-      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => { sessionStorage.setItem('sapadulu-section', 'atur'); setTab('aku') }} />}
+      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => { sessionStorage.setItem('sapadulu-section', 'filter'); setTab('aku') }} />}
       {tab === 'lingkar' && <LingkarTab openChat={setOpenChat} />}
       {tab === 'aku' && <AkuTab profile={profile} isAdmin={isAdmin} reload={() => loadProfile(user.id)} setNotice={setNotice} />}
       <nav className="tabs"><div>
@@ -410,11 +410,11 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
 function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isAdmin: boolean; reload: () => void; setNotice: (s: string) => void }) {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
-  const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'admin' | 'info'>(() => (sessionStorage.getItem('sapadulu-section') as 'atur') || 'menu')
+  const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'filter' | 'admin' | 'info'>(() => (sessionStorage.getItem('sapadulu-section') as 'atur') || 'menu')
   const [adminPending, setAdminPending] = useState(0)
   useEffect(() => {
     const target = sessionStorage.getItem('sapadulu-section')
-    if (target === 'plus' || target === 'atur') { setSection(target); sessionStorage.removeItem('sapadulu-section') }
+    if (target === 'plus' || target === 'filter') { setSection(target); sessionStorage.removeItem('sapadulu-section') }
   }, [])
   useEffect(() => {
     if (!isAdmin) return
@@ -507,6 +507,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     </div>
   </>)
 
+  if (section === 'filter') return <FilterPlus profile={profile} reload={reload} setNotice={setNotice} back={() => setSection('menu')} goPlus={() => setSection('plus')} />
   if (section === 'atur') return <Settings profile={profile} reload={reload} setNotice={setNotice} back={() => setSection('menu')} />
   if (section === 'admin' && isAdmin) return <AdminPanel setNotice={setNotice} back={() => setSection('menu')} />
   if (section === 'info') return (<>
@@ -532,13 +533,51 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     {([['plus', '⭐ SapaPlus', isPlus(profile) ? 'Aktif' : 'Filter, prioritas, Mode Senyap'],
        ['koin', '🪙 Dompet Koin Sapa', `${wallet?.balance ?? 0} Koin`],
        ['harian', '📅 Sapa Harian', claimedToday ? 'Sudah check-in' : 'Klaim koin hari ini'],
-       ['atur', '⚙️ Pengaturan', 'Profil, privasi, akun'],
+       ['filter', '👑 Atur Sapaan SapaPlus', 'Filter gender, kota, Mode Senyap'],
+       ['atur', '⚙️ Pengaturan', 'Edit profil, privasi, akun'],
        ['info', '📜 Syarat & Panduan', 'Aturan main SapaDulu']] as const).map(([id, label, sub]) => (
       <button key={id} className="list-item" onClick={() => setSection(id)}>
         <span style={{ flex: 1 }}><b>{label}</b><br /><span className="muted small">{sub}</span></span><span>›</span>
       </button>
     ))}
     {isAdmin && <button className="list-item" onClick={() => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); setSection('admin') }}><span style={{ flex: 1 }}><b>🛠️ Panel Admin</b> {adminPending > 0 && <span className="badge" style={{ background: '#e5484d', color: '#fff' }}>{adminPending} menunggu</span>}<br /><span className="muted small">Konfirmasi pembelian &amp; report</span></span><span>›</span></button>}
+  </>)
+}
+
+function FilterPlus({ profile, reload, setNotice, back, goPlus }: { profile: Profile; reload: () => void; setNotice: (s: string) => void; back: () => void; goPlus: () => void }) {
+  const [pref, setPref] = useState({ badge: profile.badge_visible, silent: profile.silent_mode, fg: profile.filter_gender ?? '', fc: profile.filter_city ?? '', online: profile.show_online, notify: profile.notify_messages })
+  const savePref = async (next = pref) => {
+    const { error } = await supabase!.rpc('set_preferences', {
+      p_badge_visible: next.badge, p_silent_mode: next.silent, p_filter_gender: next.fg || null,
+      p_filter_city: next.fc || null, p_show_online: next.online, p_notify: next.notify })
+    if (error) setNotice(error.message); else { setNotice('Filter SapaPlus tersimpan.'); reload() }
+  }
+  const Toggle = ({ label, val, onChange }: { label: string; val: boolean; onChange: (v: boolean) => void }) => (
+    <div className="toggle"><span>{label}</span>
+      <button className={'switch' + (val ? ' on' : '')} onClick={() => onChange(!val)}><i /></button></div>
+  )
+  return (<>
+    <button className="ghost small" onClick={back}>‹ Kembali</button>
+    <div className="card hero"><h2>👑 Atur Sapaan SapaPlus</h2>
+      <p>{isPlus(profile) ? `SapaPlus aktif sampai ${new Date(profile.plus_until!).toLocaleDateString('id-ID')}. Atur siapa yang kamu temui.` : 'Fitur premium khusus SapaPlus.'}</p></div>
+    {!isPlus(profile) ? (
+      <div className="card"><b>Khusus SapaPlus</b>
+        <p className="muted small">Filter gender, filter kota, prioritas antrean, badge, dan Mode Senyap.</p>
+        <button onClick={goPlus}>Lihat paket SapaPlus</button></div>
+    ) : (
+      <div className="card">
+        <label>Filter gender lawan</label>
+        <select value={pref.fg} onChange={e => { const n = { ...pref, fg: e.target.value }; setPref(n); savePref(n) }}>
+          <option value="">Semua gender</option><option value="perempuan">Perempuan saja</option><option value="laki-laki">Laki-laki saja</option>
+        </select>
+        <label>Filter kota lawan</label>
+        <input value={pref.fc} onChange={e => setPref({ ...pref, fc: e.target.value })} placeholder="Kosongkan untuk semua kota" />
+        <button className="small" style={{ marginTop: 8 }} onClick={() => savePref()}>Simpan filter kota</button>
+        <Toggle label="Mode Senyap (sembunyikan gender + umur)" val={pref.silent} onChange={v => { const n = { ...pref, silent: v }; setPref(n); savePref(n) }} />
+        <Toggle label="Tampilkan badge SapaPlus" val={pref.badge} onChange={v => { const n = { ...pref, badge: v }; setPref(n); savePref(n) }} />
+        <p className="muted small">Prioritas antrean otomatis aktif selama SapaPlus berjalan.</p>
+      </div>
+    )}
   </>)
 }
 
@@ -573,17 +612,7 @@ function Settings({ profile, reload, setNotice, back }: { profile: Profile; relo
         onClick={() => setF({ ...f, vibe: f.vibe.includes(v) ? f.vibe.filter(x => x !== v) : [...f.vibe, v].slice(0, 5) })}>{v}</span>)}</div>
       <button style={{ width: '100%', marginTop: 14 }} onClick={saveProfile}>Simpan profil</button>
     </div>
-    <div className="card"><h2>Atur Sapaan &amp; privasi</h2>
-      {!isPlus(profile) && <p className="muted small">Filter gender/kota dan Mode Senyap khusus SapaPlus.</p>}
-      <label>Filter gender lawan</label>
-      <select value={pref.fg} onChange={e => { const n = { ...pref, fg: e.target.value }; setPref(n); savePref(n) }}>
-        <option value="">Semua</option><option value="perempuan">Perempuan</option><option value="laki-laki">Laki-laki</option>
-      </select>
-      <label>Filter kota lawan</label>
-      <input value={pref.fc} onChange={e => setPref({ ...pref, fc: e.target.value })} placeholder="Kosongkan untuk semua kota" />
-      <button className="small" style={{ marginTop: 8 }} onClick={() => savePref()}>Simpan filter kota</button>
-      <Toggle label="Mode Senyap (sembunyikan gender + umur)" val={pref.silent} onChange={v => { const n = { ...pref, silent: v }; setPref(n); savePref(n) }} />
-      <Toggle label="Tampilkan badge SapaPlus" val={pref.badge} onChange={v => { const n = { ...pref, badge: v }; setPref(n); savePref(n) }} />
+    <div className="card"><h2>Privasi</h2>
       <Toggle label="Tampilkan status online ke Teman" val={pref.online} onChange={v => { const n = { ...pref, online: v }; setPref(n); savePref(n) }} />
       <Toggle label="Notifikasi pesan teman" val={pref.notify} onChange={v => { const n = { ...pref, notify: v }; setPref(n); savePref(n) }} />
     </div>
