@@ -332,12 +332,8 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
       )}
       {ended ? (
         <div className="card" style={{ textAlign: 'center' }}>
-          <p><b>Chat berakhir.</b> Gimana ngobrolnya?</p>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="small" onClick={() => act('give_kudos', { p_chat: chatId, p_special: false }, 'Like terkirim 👍')}>👍 Kasih Like</button>
-            <button className="small ghost" onClick={() => act('give_kudos', { p_chat: chatId, p_special: true }, 'Like spesial terkirim 🌟')}>🌟 Like spesial · 5 Koin</button>
-            <button className="small dark" onClick={back}>Cari lawan baru</button>
-          </div>
+          <p><b>Chat berakhir.</b></p>
+          <button className="dark" onClick={back}>Lanjut obrolan</button>
         </div>
       ) : (
         <div className="composer">
