@@ -339,6 +339,21 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
 
 type Wallet = { balance: number; plus_until: string | null; ledger: { amount: number; reason: string; created_at: string }[]; purchases: { id: string; kind: string; package: string; transfer_amount: number; status: string; expires_at: string }[] }
 
+function QrisPay({ wallet }: { wallet: Wallet | null }) {
+  const pending = wallet?.purchases?.filter(p => p.status === 'pending') ?? []
+  if (!pending.length) return null
+  const p = pending[0]
+  return (
+    <div className="card" style={{ textAlign: 'center' }}>
+      <h2>Bayar pakai QRIS</h2>
+      <p>Transfer tepat <b style={{ fontSize: 22 }}>{rp(p.transfer_amount)}</b><br />
+      <span className="muted small">Nominal unik, jangan dibulatkan. Batas bayar {new Date(p.expires_at).toLocaleString('id-ID')}.</span></p>
+      <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
+      <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun. Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu. Simpan bukti bayarnya ya.</p>
+    </div>
+  )
+}
+
 function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isAdmin: boolean; reload: () => void; setNotice: (s: string) => void }) {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
@@ -356,7 +371,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
   }
   const buy = async (kind: string, pkg: string) => {
     const data = await act('create_purchase', { p_kind: kind, p_package: pkg }, '')
-    if (data) setNotice(`Pengajuan dibuat. Transfer tepat ${rp(data.transfer_amount)} via QRIS yang dikirim admin lewat chat, sebelum ${new Date(data.expires_at).toLocaleString('id-ID')}. Setelah admin konfirmasi dana masuk, ${kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'} langsung aktif. QRIS memang tidak dipajang publik demi keamanan.`)
+    if (data) setNotice(`Pengajuan dibuat. Scan QRIS di bawah dan transfer tepat ${rp(data.transfer_amount)} sebelum ${new Date(data.expires_at).toLocaleString('id-ID')}. Setelah admin konfirmasi dana masuk, ${kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'} langsung aktif.`)
   }
   const today = new Date().toISOString().slice(0, 10)
   const claimedToday = checkins.some(c => c.checkin_date === today)
@@ -370,7 +385,8 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     </div>
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
       <button onClick={() => act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!')}>Tukar 40 Koin</button></div>
-    <p className="muted small">Pembayaran manual via QRIS admin: ajukan paket, admin kirim QRIS lewat chat, transfer nominal unik persis, admin konfirmasi, SapaPlus aktif.</p>
+    <QrisPay wallet={wallet} />
+    <p className="muted small">Pembayaran via QRIS: ajukan paket, scan QRIS, transfer nominal unik persis, admin konfirmasi dana masuk, SapaPlus aktif.</p>
   </>)
 
   if (section === 'koin') return (<>
@@ -384,6 +400,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
       {!!wallet?.purchases?.length && <><b>Pengajuan pembelian</b>{wallet.purchases.map(p => <p key={p.id} className="spread"><span>{p.package} · {rp(p.transfer_amount)}</span><span className="badge">{p.status}</span></p>)}</>}
     </div>
+    <QrisPay wallet={wallet} />
   </>)
 
   if (section === 'harian') return (<>
