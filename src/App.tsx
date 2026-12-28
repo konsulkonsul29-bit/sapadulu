@@ -378,6 +378,7 @@ type Wallet = { balance: number; plus_until: string | null; ledger: { amount: nu
 
 function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; setNotice?: (s: string) => void; reloadWallet?: () => void }) {
   const pending = wallet?.purchases?.filter(p => p.status === 'pending' || p.status === 'paid_claimed') ?? []
+  useEffect(() => { if (!pending.length) return; const t = setInterval(() => reloadWallet?.(), 15000); return () => clearInterval(t) }, [pending.length])
   const [left, setLeft] = useState(0)
   const exp = pending[0]?.expires_at
   useEffect(() => {
@@ -680,7 +681,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
         <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status === 'paid_claimed' ? 'sudah bayar, cek mutasi' : p.status}</span></p>
         <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}{p.paid_claimed_at ? ` · klik sudah bayar ${new Date(p.paid_claimed_at).toLocaleString('id-ID')}` : ''}</p>
         {p.proof_data && <p><img src={p.proof_data} alt="Bukti bayar" style={{ width: 'min(260px, 90%)', borderRadius: 12, border: '1px solid #eee' }} /></p>}
-        {(p.status === 'pending' || p.status === 'paid_claimed') && <div className="row">
+        {p.status === 'pending' && <p className="muted small">Menunggu pembeli klik Saya Sudah Bayar dan upload bukti. Belum bisa disetujui.</p>}
+        {p.status === 'paid_claimed' && <div className="row">
           <button className="small" onClick={() => decide(p.id, true)}>Dana Masuk, Aktifkan</button>
           <button className="small danger" onClick={() => decide(p.id, false)}>Tolak, tidak ada di mutasi</button>
         </div>}
