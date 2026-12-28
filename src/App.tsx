@@ -188,7 +188,13 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
   }
   useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
   const [pendingPay, setPendingPay] = useState<{ transfer_amount: number; status: string; kind: string } | null>(null)
+  const [activeChat, setActiveChat] = useState<{ id: string; label: string } | null>(null)
   useEffect(() => {
+    const cid = localStorage.getItem('sapadulu-open-chat')
+    if (cid) supabase!.rpc('chat_partner', { p_chat: cid }).then(({ data }) => {
+      const row = data?.[0]
+      if (row && row.status === 'active' && row.kind === 'anon') setActiveChat({ id: cid, label: row.label })
+    })
     supabase!.rpc('my_wallet').then(({ data }) => {
       const pur = (data?.[0]?.purchases ?? []).find((x: { status: string }) => x.status === 'pending' || x.status === 'paid_claimed')
       setPendingPay(pur ?? null)
@@ -196,6 +202,11 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
   }, [])
   return (
     <>
+      {activeChat && (
+        <button onClick={() => openChat(activeChat.id)} style={{ width: '100%', textAlign: 'left', background: '#e8f8ee', border: '2px solid #34c759', borderRadius: 18, padding: '14px 18px', marginBottom: 14, cursor: 'pointer', fontSize: 16 }}>
+          💬 <b>Chat masih berjalan</b><br /><span className="muted small">Kamu lagi ngobrol dengan {activeChat.label}. Klik untuk lanjut ngobrol ›</span>
+        </button>
+      )}
       {pendingPay && (
         <button onClick={() => { sessionStorage.setItem('sapadulu-section', 'plus'); goPlus() }} style={{ width: '100%', textAlign: 'left', background: '#fff3c4', border: '2px solid #f2c94c', borderRadius: 18, padding: '14px 18px', marginBottom: 14, cursor: 'pointer', fontSize: 16 }}>
           {pendingPay.status === 'pending'
