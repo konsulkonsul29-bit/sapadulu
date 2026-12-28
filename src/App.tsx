@@ -307,7 +307,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <div className="system">🔒 Jangan bagikan data pribadi, nomor HP, atau link. Link dan kata kasar otomatis ditolak.</div>
         {msgs.map(m => (
           <div key={m.id} className={'bubble' + (m.sender === me.id ? ' me' : '')}>
-            {m.kind === 'sticker' ? '🌟 ' : m.kind === 'kudos' ? '👏 ' : ''}{m.body}
+            {m.kind === 'sticker' ? '🌟 ' : m.kind === 'kudos' ? '👍 ' : ''}{m.body}
             <span className="time">{new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}{m.sender === me.id ? ' ✓' : ''}</span>
           </div>
         ))}
@@ -334,8 +334,8 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <div className="card" style={{ textAlign: 'center' }}>
           <p><b>Chat berakhir.</b> Gimana ngobrolnya?</p>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="small" onClick={() => act('give_kudos', { p_chat: chatId, p_special: false }, 'Kudos terkirim 👏')}>👏 Kasih Kudos</button>
-            <button className="small ghost" onClick={() => act('give_kudos', { p_chat: chatId, p_special: true }, 'Kudos spesial terkirim 🌟')}>🌟 Kudos spesial · 5 Koin</button>
+            <button className="small" onClick={() => act('give_kudos', { p_chat: chatId, p_special: false }, 'Like terkirim 👍')}>👍 Kasih Like</button>
+            <button className="small ghost" onClick={() => act('give_kudos', { p_chat: chatId, p_special: true }, 'Like spesial terkirim 🌟')}>🌟 Like spesial · 5 Koin</button>
             <button className="small dark" onClick={back}>Cari lawan baru</button>
           </div>
         </div>
@@ -471,7 +471,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
   if (section === 'koin') return (<>
     <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
     <div className="card hero"><h2>Dompet Koin Sapa</h2><p style={{ fontSize: 30, fontWeight: 900 }}>{wallet?.balance ?? 0} Koin</p>
-      <p className="muted small">Buat stiker/kudos spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p></div>
+      <p className="muted small">Buat stiker/Like spesial dan tukar SapaPlus 1 hari (40 Koin). Bonus +100 Koin untuk pembelian pertama.</p></div>
     <div className="price-grid">
       {COIN_PACKAGES.map(p => <button key={p.id} className="price-card" disabled={!!wallet?.purchases?.some(x => x.status === 'pending' || x.status === 'paid_claimed')} onClick={() => buy('coins', p.id)}><b>{p.coins.toLocaleString('id-ID')} Koin</b><br />{rp(p.price)}</button>)}
     </div>
@@ -500,7 +500,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
         onClick={() => act('claim_checkin', {}, 'Koin Sapa Harian masuk!')}>{claimedToday ? 'Sudah check-in hari ini' : 'Check-in sekarang'}</button>
     </div>
     <div className="card"><b>Misi ringan hari ini</b>
-      {[['sapa_baru', 'Sapa 1 orang baru'], ['kasih_kudos', 'Kasih 1 Kudos'], ['chat_lingkar', 'Chat dengan teman']].map(([id, label]) => (
+      {[['sapa_baru', 'Sapa 1 orang baru'], ['kasih_kudos', 'Kasih 1 Like'], ['chat_lingkar', 'Chat dengan teman']].map(([id, label]) => (
         <p key={id} className="spread"><span>{label} · +2 Koin</span>
           <button className="small" onClick={() => act('claim_mission', { p_mission: id }, 'Misi diklaim, +2 Koin!')}>Klaim</button></p>
       ))}
