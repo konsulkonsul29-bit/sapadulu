@@ -158,6 +158,17 @@ function Onboarding({ user, onDone }: { user: User; onDone: () => void }) {
   )
 }
 
+function GuestTimer({ createdAt }: { createdAt: string }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const left = Math.max(0, new Date(createdAt).getTime() + 24 * 3600 * 1000 - now)
+  const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), sec = Math.floor(left % 60000 / 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (<div className="notice">⏳ Mode tamu berakhir dalam <b>{pad(h)}:{pad(m)}:{pad(sec)}</b>
+    <button className="small" style={{ marginLeft: 10 }} onClick={async () => { await supabase!.auth.signOut() }}>Daftar akun di sini</button>
+    <br /><span className="small">Daftar biar akunmu tidak hilang setelah 24 jam.</span></div>)
+}
+
 function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; openChat: (id: string) => void; setNotice: (s: string) => void; goPlus: () => void }) {
   const [searching, setSearching] = useState(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -205,7 +216,7 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
       )}
       <div className="card hero">
         <h2>Siapa yang akan kamu sapa hari ini?</h2>
-        {profile.is_guest && <p className="notice">⏳ Mode tamu: sisa waktu {Math.max(0, Math.ceil((new Date(profile.created_at).getTime() + 24*3600*1000 - Date.now())/3600000))} jam lagi. Daftar akun biar tidak hilang.</p>}
+        {profile.is_guest && <GuestTimer createdAt={profile.created_at} />}
         <p className="muted">Matching acak, anonim. Lawan cuma lihat gender dan umur persis kamu{isPlus(profile) && profile.silent_mode ? ' — Mode Senyap kamu aktif, jadi keduanya disembunyikan' : ''}.</p>
         {searching ? (<>
           <p><b>Lagi nyari lawan ngobrol…</b></p>
