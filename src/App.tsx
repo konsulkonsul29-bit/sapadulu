@@ -67,7 +67,7 @@ export default function App() {
         {isPlus(profile) && <span className="badge">SapaPlus aktif</span>}
       </div>
       {notice && <div className="notice">{notice} <button className="small ghost" onClick={() => setNotice('')}>Tutup</button></div>}
-      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => setTab('aku')} />}
+      {tab === 'sapa' && <SapaTab profile={profile} openChat={setOpenChat} setNotice={setNotice} goPlus={() => { sessionStorage.setItem('sapadulu-section', 'plus'); setTab('aku') }} />}
       {tab === 'lingkar' && <LingkarTab openChat={setOpenChat} />}
       {tab === 'aku' && <AkuTab profile={profile} isAdmin={isAdmin} reload={() => loadProfile(user.id)} setNotice={setNotice} />}
       <nav className="tabs"><div>
@@ -186,8 +186,22 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
     timer.current = setInterval(tryMatch, 3000)
   }
   useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
+  const [pendingPay, setPendingPay] = useState<{ transfer_amount: number; status: string; kind: string } | null>(null)
+  useEffect(() => {
+    supabase!.rpc('my_wallet').then(({ data }) => {
+      const pur = (data?.[0]?.purchases ?? []).find((x: { status: string }) => x.status === 'pending' || x.status === 'paid_claimed')
+      setPendingPay(pur ?? null)
+    })
+  }, [])
   return (
     <>
+      {pendingPay && (
+        <button onClick={goPlus} style={{ width: '100%', textAlign: 'left', background: '#fff3c4', border: '2px solid #f2c94c', borderRadius: 18, padding: '14px 18px', marginBottom: 14, cursor: 'pointer', fontSize: 16 }}>
+          {pendingPay.status === 'pending'
+            ? <>🕒 <b>Pembayaran belum selesai</b><br /><span className="muted small">Transfer {rp(pendingPay.transfer_amount)} untuk {pendingPay.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'} sebelum waktunya habis. Klik untuk lanjut bayar ›</span></>
+            : <>⏳ <b>Menunggu admin memproses</b><br /><span className="muted small">Pembayaran {rp(pendingPay.transfer_amount)} sudah kamu konfirmasi. Klik untuk lihat status ›</span></>}
+        </button>
+      )}
       <div className="card hero">
         <h2>Siapa yang akan kamu sapa hari ini?</h2>
         <p className="muted">Matching acak, anonim. Lawan cuma lihat gender dan umur persis kamu{isPlus(profile) && profile.silent_mode ? ' — Mode Senyap kamu aktif, jadi keduanya disembunyikan' : ''}.</p>
@@ -396,7 +410,7 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
 function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isAdmin: boolean; reload: () => void; setNotice: (s: string) => void }) {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
-  const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'admin' | 'info'>('menu')
+  const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'admin' | 'info'>(() => (sessionStorage.getItem('sapadulu-section') as 'plus') || 'menu')
   const [adminPending, setAdminPending] = useState(0)
   useEffect(() => {
     if (!isAdmin) return
