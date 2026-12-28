@@ -72,7 +72,7 @@ export default function App() {
       {tab === 'aku' && <AkuTab profile={profile} isAdmin={isAdmin} reload={() => loadProfile(user.id)} setNotice={setNotice} />}
       <nav className="tabs"><div>
         <button className={tab === 'sapa' ? 'on' : ''} onClick={() => setTab('sapa')}>💬 Sapa</button>
-        <button className={tab === 'lingkar' ? 'on' : ''} onClick={() => setTab('lingkar')}>⭕ Lingkar</button>
+        <button className={tab === 'lingkar' ? 'on' : ''} onClick={() => setTab('lingkar')}>👥 Teman</button>
         <button className={tab === 'aku' ? 'on' : ''} onClick={() => setTab('aku')}>🙂 Aku</button>
       </div></nav>
     </div>
@@ -124,7 +124,7 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
       </>)}
       <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
         onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun</button>
-      <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa Simpan ke Lingkar atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
+      <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa jadi Teman atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
     </div></div>
   )
 }
@@ -148,7 +148,7 @@ function Onboarding({ user, onDone }: { user: User; onDone: () => void }) {
       <div className="logo">sapa<span>dulu</span>.</div>
       <div className="card">
         <h2>Kenalan dulu dikit</h2>
-        <p className="muted">Di chat anonim, lawan cuma lihat gender dan umur persis kamu. Nama baru terbuka kalau saling Simpan ke Lingkar.</p>
+        <p className="muted">Di chat anonim, lawan cuma lihat gender dan umur persis kamu. Nama baru terbuka kalau saling jadi Teman.</p>
         {err && <div className="notice error">{err}</div>}
         <label>Nama tampil</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
         <label>Username</label><input value={f.username} onChange={e => setF({ ...f, username: e.target.value.toLowerCase() })} placeholder="3–20 karakter, huruf kecil/angka/_.-" />
@@ -205,7 +205,7 @@ function SapaTab({ profile, openChat, setNotice, goPlus }: { profile: Profile; o
           <button className="small" onClick={goPlus}>{isPlus(profile) ? 'Atur' : 'SapaPlus'}</button></div>
       </div>
       <div className="card"><b>Aturan main</b>
-        <p className="muted small">Jangan bagikan data pribadi atau link. Chat anonim yang berakhir tidak bisa dibuka lagi, kecuali sudah saling Simpan ke Lingkar. Report dan block tersedia di dalam chat.</p></div>
+        <p className="muted small">Jangan bagikan data pribadi atau link. Chat anonim yang berakhir tidak bisa dibuka lagi, kecuali sudah saling jadi Teman. Report dan block tersedia di dalam chat.</p></div>
     </>
   )
 }
@@ -220,9 +220,9 @@ function LingkarTab({ openChat }: { openChat: (id: string) => void }) {
   const stale = (r: ChatRow) => !r.last_at || Date.now() - new Date(r.last_at).getTime() > 3 * 864e5
   return (
     <>
-      <h2>Lingkar kamu</h2>
-      <p className="muted">Teman yang saling Simpan ke Lingkar. Chat-nya permanen, bisa lanjut kapan saja.</p>
-      {!rows.length && <div className="card"><p>Belum ada teman di Lingkar. Ngobrol dulu di tab Sapa, lalu ajak Simpan ke Lingkar.</p></div>}
+      <h2>Teman kamu</h2>
+      <p className="muted">Teman yang sudah saling menerima. Chat-nya permanen, bisa lanjut kapan saja.</p>
+      {!rows.length && <div className="card"><p>Belum ada teman. Ngobrol dulu di tab Sapa, lalu ajak jadi Teman.</p></div>}
       {rows.map(r => (
         <button key={r.chat_id} className="list-item" onClick={() => openChat(r.chat_id)}>
           <span className="avatar">{r.partner_label.slice(0, 1).toUpperCase()}{r.online && <span className="dot" />}</span>
@@ -302,17 +302,17 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
       {anon && !ended && (
         <div className="row" style={{ padding: '6px 0' }}>
           {req?.status === 'pending'
-            ? <span className="chip">⏳ Menunggu jawaban Simpan ke Lingkar… kalau chat berakhir, permintaan batal otomatis.</span>
-            : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Permintaan Simpan ke Lingkar terkirim.')}>➕ Simpan ke Lingkar</button>}
+            ? <span className="chip">⏳ Menunggu jawaban ajakan jadi Teman… kalau chat berakhir, permintaan batal otomatis.</span>
+            : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Ajakan jadi Teman terkirim.')}>➕ Jadi Teman</button>}
           <button className="small ghost" onClick={() => send(ICEBREAKERS[Math.floor(Math.random() * ICEBREAKERS.length)], 'icebreaker')}>🎣 Pancingan obrolan</button>
           <button className="small ghost" onClick={() => { const r = prompt('Alasan report:'); if (r) act('report_user', { p_chat: chatId, p_reason: r }, 'Report terkirim, terima kasih.') }}>🚩 Report</button>
           <button className="small ghost" onClick={() => { if (confirm('Block lawan ini? Chat akan berakhir.')) act('block_user', { p_chat: chatId }, 'Sudah diblokir.') }}>⛔ Block</button>
         </div>
       )}
       {req?.status === 'pending' && req.to_user === me.id && (
-        <div className="notice">Lawan mengajak Simpan ke Lingkar. Kalau diterima, nama terbuka dan chat jadi permanen.
+        <div className="notice">Lawan mengajak jadi Teman. Kalau diterima, nama terbuka dan chat jadi permanen.
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="small" onClick={() => act('respond_friend', { p_request: req.id, p_accept: true }, 'Sekarang kalian satu Lingkar!')}>Terima</button>
+            <button className="small" onClick={() => act('respond_friend', { p_request: req.id, p_accept: true }, 'Sekarang kalian sudah jadi Teman!')}>Terima</button>
             <button className="small ghost" onClick={() => act('respond_friend', { p_request: req.id, p_accept: false }, 'Permintaan ditolak.')}>Tolak</button>
           </div></div>
       )}
@@ -398,7 +398,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
         onClick={() => act('claim_checkin', {}, 'Koin Sapa Harian masuk!')}>{claimedToday ? 'Sudah check-in hari ini' : 'Check-in sekarang'}</button>
     </div>
     <div className="card"><b>Misi ringan hari ini</b>
-      {[['sapa_baru', 'Sapa 1 orang baru'], ['kasih_kudos', 'Kasih 1 Kudos'], ['chat_lingkar', 'Chat teman di Lingkar']].map(([id, label]) => (
+      {[['sapa_baru', 'Sapa 1 orang baru'], ['kasih_kudos', 'Kasih 1 Kudos'], ['chat_lingkar', 'Chat dengan teman']].map(([id, label]) => (
         <p key={id} className="spread"><span>{label} · +2 Koin</span>
           <button className="small" onClick={() => act('claim_mission', { p_mission: id }, 'Misi diklaim, +2 Koin!')}>Klaim</button></p>
       ))}
@@ -411,7 +411,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <button className="ghost small" onClick={() => setSection('menu')}>‹ Kembali</button>
     <div className="card"><h2>Syarat, Privasi &amp; Panduan Komunitas</h2>
       <p><b>18+ saja.</b> SapaDulu untuk pengguna 18 tahun ke atas.</p>
-      <p><b>Anonim bertahap.</b> Di chat anonim lawan hanya melihat gender dan umur persis (Mode Senyap SapaPlus menyembunyikannya). Nama dan username baru terbuka setelah saling Simpan ke Lingkar.</p>
+      <p><b>Anonim bertahap.</b> Di chat anonim lawan hanya melihat gender dan umur persis (Mode Senyap SapaPlus menyembunyikannya). Nama dan username baru terbuka setelah saling jadi Teman.</p>
       <p><b>Dilarang:</b> membagikan data pribadi orang lain, link promosi/spam, pelecehan, konten seksual dengan anak, penipuan. Pelanggaran kena poin, Skor Aman turun, dan akun bisa diblokir.</p>
       <p><b>Data:</b> chat anonim yang berakhir tidak ditampilkan lagi. Kamu bisa menghapus akun dan datamu dari Pengaturan.</p>
       <p><b>Pembayaran:</b> SapaPlus dan Koin Sapa dibayar manual via QRIS admin dengan nominal unik. Aktif setelah admin mengonfirmasi dana masuk.</p>
@@ -482,7 +482,7 @@ function Settings({ profile, reload, setNotice, back }: { profile: Profile; relo
       <button className="small" style={{ marginTop: 8 }} onClick={() => savePref()}>Simpan filter kota</button>
       <Toggle label="Mode Senyap (sembunyikan gender + umur)" val={pref.silent} onChange={v => { const n = { ...pref, silent: v }; setPref(n); savePref(n) }} />
       <Toggle label="Tampilkan badge SapaPlus" val={pref.badge} onChange={v => { const n = { ...pref, badge: v }; setPref(n); savePref(n) }} />
-      <Toggle label="Tampilkan status online ke Lingkar" val={pref.online} onChange={v => { const n = { ...pref, online: v }; setPref(n); savePref(n) }} />
+      <Toggle label="Tampilkan status online ke Teman" val={pref.online} onChange={v => { const n = { ...pref, online: v }; setPref(n); savePref(n) }} />
       <Toggle label="Notifikasi pesan teman" val={pref.notify} onChange={v => { const n = { ...pref, notify: v }; setPref(n); savePref(n) }} />
     </div>
     <div className="card"><h2>Akun</h2>
