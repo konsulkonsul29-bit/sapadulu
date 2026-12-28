@@ -633,6 +633,7 @@ function Settings({ profile, reload, setNotice, back }: { profile: Profile; relo
 function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back: () => void }) {
   const [purchases, setPurchases] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
+  const [reportChat, setReportChat] = useState<Record<string, any[]>>({})
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
@@ -665,6 +666,15 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     <h3>Report</h3>
     {!reports.length && <p className="muted">Belum ada report.</p>}
     {reports.map(r => <div key={r.id} className="card"><p><b>@{r.reporter}</b> melaporkan <b>@{r.reported}</b>: {r.reason}</p>
-      <p className="muted small">{new Date(r.created_at).toLocaleString('id-ID')} · {r.status}</p></div>)}
+      <p className="muted small">{new Date(r.created_at).toLocaleString('id-ID')} · {r.status}</p>
+      {!reportChat[r.id] && <button className="small ghost" onClick={async () => {
+        const { data, error } = await supabase!.rpc('admin_report_chat', { p_report: r.id })
+        if (error) setNotice('Gagal memuat chat report: ' + error.message)
+        else setReportChat({ ...reportChat, [r.id]: data ?? [] })
+      }}>Lihat history chat</button>}
+      {reportChat[r.id] && (reportChat[r.id].length
+        ? reportChat[r.id].map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)
+        : <p className="muted small">Tidak ada pesan di chat ini.</p>)}
+    </div>)}
   </>)
 }
