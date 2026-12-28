@@ -365,11 +365,19 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
       <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
       <button className="ghost small" onClick={() => navigator.clipboard?.writeText(String(p.transfer_amount))}>📋 Salin nominal {rp(p.transfer_amount)}</button>
       {p.status === 'pending' ? (
-        <p><button onClick={async () => {
-          const { error } = await supabase!.rpc('mark_purchase_paid', { p_id: p.id })
-          if (error) setNotice?.(error.message)
-          else { setNotice?.('Konfirmasi terkirim. Tunggu admin memproses pembayaranmu ya, biasanya beberapa menit pada jam aktif.'); reloadWallet?.() }
-        }}>✅ Saya Sudah Bayar, Konfirmasi</button></p>
+        <div>
+          <p className="muted small">Upload screenshot bukti bayar (wajib, maks 2 MB):</p>
+          <input type="file" accept="image/*" id={`proof-${p.id}`} />
+          <p><button onClick={async () => {
+            const f = (document.getElementById(`proof-${p.id}`) as HTMLInputElement)?.files?.[0]
+            if (!f) { setNotice?.('Upload screenshot bukti bayar dulu ya.'); return }
+            if (f.size > 2_000_000) { setNotice?.('Bukti bayar maksimal 2 MB ya.'); return }
+            const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f) })
+            const { error } = await supabase!.rpc('mark_purchase_paid', { p_id: p.id, p_proof: dataUrl })
+            if (error) setNotice?.(error.message)
+            else { setNotice?.('Konfirmasi terkirim. Tunggu admin memproses pembayaranmu ya, biasanya beberapa menit pada jam aktif.'); reloadWallet?.() }
+          }}>✅ Saya Sudah Bayar, Konfirmasi</button></p>
+        </div>
       ) : (
         <p className="badge" style={{ background: '#fff3c4', padding: '8px 14px' }}>⏳ Konfirmasi diterima, tunggu admin memproses pembayaranmu</p>
       )}
@@ -566,7 +574,7 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   }, [])
   useEffect(() => { load() }, [load])
   const decide = async (id: string, approve: boolean) => {
-    const { error } = await supabase!.rpc('admin_decide_purchase', { p_id: id, p_approve: approve })
+    const { error } = await supabase!.rpc('admin_decide_purchase', { p_id: id, p_approve: approve, p_reason: approve ? null : 'Pembayaran tidak ditemukan di mutasi' })
     setNotice(error ? error.message : approve ? 'Pembelian disetujui, manfaat aktif.' : 'Pembelian ditolak.'); load()
   }
   return (<>
