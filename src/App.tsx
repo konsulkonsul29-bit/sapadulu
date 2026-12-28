@@ -587,10 +587,11 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     {purchases.map(p => (
       <div key={p.id} className="card">
         <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status === 'paid_claimed' ? 'sudah bayar, cek mutasi' : p.status}</span></p>
-        <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}</p>
+        <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}{p.paid_claimed_at ? ` · klik sudah bayar ${new Date(p.paid_claimed_at).toLocaleString('id-ID')}` : ''}</p>
+        {p.proof_data && <p><img src={p.proof_data} alt="Bukti bayar" style={{ width: 'min(260px, 90%)', borderRadius: 12, border: '1px solid #eee' }} /></p>}
         {(p.status === 'pending' || p.status === 'paid_claimed') && <div className="row">
           <button className="small" onClick={() => decide(p.id, true)}>Dana Masuk, Aktifkan</button>
-          <button className="small danger" onClick={() => decide(p.id, false)}>Tolak</button>
+          <button className="small danger" onClick={() => decide(p.id, false)}>Tolak, tidak ada di mutasi</button>
         </div>}
       </div>
     ))}
