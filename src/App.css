@@ -1,3 +1,4 @@
+:root{color-scheme:light}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#fff;color:#202020;font-size:17px;line-height:1.5}
 button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:12px 22px;background:#ffc629;color:#202020;font-weight:700}
 button:disabled{background:#e8e8e8;color:#8a8a8a;cursor:not-allowed}
@@ -46,11 +47,3 @@ label{font-weight:700;display:block;margin:14px 0 6px}
 .switch{width:56px;height:32px;border-radius:999px;background:#e5e5e5;padding:3px;flex:none}
 .switch i{display:block;width:26px;height:26px;border-radius:50%;background:#fff;transition:.2s}
 .switch.on{background:#ffc629}.switch.on i{transform:translateX(24px)}
-@media (prefers-color-scheme:dark){
- body{background:#1c1710;color:#f5efe4}.card,.list-item,.price-card,input,select,textarea{background:#292019;color:#f5efe4;border-color:#3d3222}
- .tabs{background:#1c1710;border-color:#3d3222}.tabs button.on{color:#ffc629}
- .bubble{background:#3d3222}.bubble.me{background:#ffc629;color:#202020}
- .hero,.system,.notice{background:#33290f}.muted{color:#b8ab94}
- button.ghost{background:#292019;color:#f5efe4;border-color:#3d3222}
- .chip{background:#292019;color:#f5efe4;border-color:#3d3222}.chip.on{background:#ffc629;color:#202020}
-}
