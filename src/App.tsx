@@ -93,7 +93,8 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
       <div className="logo">sapa<span>dulu</span>.</div>
       <p className="tagline">Sapa dulu aja, kenalan belakangan. Khusus 18+.</p>
       {notice && <div className="notice">{notice}</div>}
-      <button className="ghost" style={{ width: '100%' }} disabled>Lanjut dengan Google — belum aktif</button>
+      <button className="ghost" style={{ width: '100%' }} disabled={busy}
+        onClick={() => run(() => supabase!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }), 'Mengalihkan ke Google…')}>Lanjut dengan Google</button>
       <p className="muted small" style={{ textAlign: 'center' }}>— atau —</p>
       {otpStep ? (<>
         <label>Kode dari email</label>
@@ -123,7 +124,7 @@ function Entry({ notice, setNotice }: { notice: string; setNotice: (s: string) =
       </>)}
       <button className="dark" style={{ width: '100%', marginTop: 10 }} disabled={busy}
         onClick={() => run(() => supabase!.auth.signInAnonymously(), 'Masuk sebagai tamu.')}>Coba tanpa akun</button>
-      <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa Simpan ke Lingkar atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu.</p>
+      <p className="muted small">Tamu bisa matching dan chat, tapi belum bisa Simpan ke Lingkar atau membeli. Dengan masuk, kamu setuju Syarat &amp; Panduan Komunitas SapaDulu dan <a href="/privacy.html">Kebijakan Privasi</a>.</p>
     </div></div>
   )
 }
