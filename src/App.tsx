@@ -71,7 +71,7 @@ export default function App() {
   )
   if (!user) return <Entry setNotice={setNotice} notice={notice} />
   if (!profile) return <Onboarding user={user} onDone={() => loadProfile(user.id)} />
-  if (openChat) return <ChatView chatId={openChat} me={profile} back={() => setOpenChat(null)} setNotice={setNotice} />
+  if (openChat) return <><ChatView chatId={openChat} me={profile} back={() => setOpenChat(null)} setNotice={setNotice} />{notice && <div className="notice" style={{ position: 'fixed', left: 16, right: 16, bottom: 90, zIndex: 50 }}>{notice} <button className="small ghost" onClick={() => setNotice('')}>Tutup</button></div>}</>
 
   return (
     <div className="shell">
