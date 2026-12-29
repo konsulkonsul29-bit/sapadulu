@@ -16,7 +16,7 @@ export const ICEBREAKERS = [
   'Film/series terakhir yang bikin kamu kepikiran?',
   'Di kotamu, tempat nongkrong favorit di mana?',
 ]
-export const VIBES = ['Pendengar baik','Suka kopi','Anak kos','Musik','Film','Bola','Wibu','Masak','Traveling','Gaming','Buku','Olahraga']
+export const VIBES = ['Pendengar yang baik','Suka bercanda','Lagi gabut','Teman begadang','Suka kopi','Anak kos','Musik','Film','Bola','Wibu','Masak','Traveling','Gaming','Buku','Olahraga','Butuh teman curhat']
 export const PLUS_PACKAGES = [
   { id: 'plus7', label: '7 hari', price: 10000 },
   { id: 'plus30', label: '30 hari', price: 25000 },
