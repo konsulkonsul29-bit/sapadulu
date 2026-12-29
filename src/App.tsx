@@ -21,6 +21,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<'sapa' | 'lingkar' | 'aku'>('sapa')
   const [notice, setNotice] = useState('')
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(t) }, [notice])
   const [isAdmin, setIsAdmin] = useState(false)
   const [openChat, setOpenChatState] = useState<string | null>(null)
   const [recovery, setRecovery] = useState(false); const [newPass, setNewPass] = useState('')
