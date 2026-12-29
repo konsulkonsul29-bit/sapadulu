@@ -10,7 +10,7 @@ type Profile = {
 }
 type ChatRow = { chat_id: string; kind: string; status: string; partner_label: string; username: string | null; age: number | null; online: boolean; streak_days: number; last_body: string | null; last_at: string | null }
 type Partner = { chat_id: string; kind: string; status: string; match_reason: string; partner_id: string; label: string; username: string | null; age: number | null; gender: string | null; city: string | null; vibe: string[]; is_plus: boolean; online: boolean; streak_days: number }
-type Msg = { id: string; chat_id: string; sender: string; body: string; kind: string; created_at: string }
+type Msg = { id: string; chat_id: string; sender: string; body: string; kind: string; created_at: string; read_at?: string | null }
 type FriendReq = { id: string; chat_id: string; from_user: string; to_user: string; status: string }
 
 const isPlus = (p: Profile | null) => !!p?.plus_until && new Date(p.plus_until) > new Date()
@@ -308,6 +308,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
     const { data: m } = await supabase!.from('messages').select('*').eq('chat_id', chatId).order('created_at')
     const rows = ((m as Msg[]) ?? []).filter((x, i, a) => a.findIndex(y => y.id === x.id) === i)
     setMsgs(rows)
+    supabase!.rpc('mark_read', { p_chat: chatId }).then(() => {})
     const { data: r } = await supabase!.from('friend_requests').select('*').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(1)
     setReq((r?.[0] as FriendReq) ?? null)
   }, [chatId])
@@ -353,7 +354,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         {msgs.map(m => (
           <div key={m.id} className={'bubble' + (m.sender === me.id ? ' me' : '')}>
             {m.kind === 'sticker' ? '🌟 ' : m.kind === 'kudos' ? '👍 ' : ''}{m.body}
-            <span className="time">{new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}{m.sender === me.id ? ' ✓' : ''}</span>
+            <span className="time">{new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}{m.sender === me.id ? (m.read_at ? ' ✓✓' : ' ✓') : ''}</span>
           </div>
         ))}
         <div ref={bottom} />
