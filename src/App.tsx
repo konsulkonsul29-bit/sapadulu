@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { supabase, supabaseReady, rp, ageOf, ICEBREAKERS, VIBES, PLUS_PACKAGES, COIN_PACKAGES, CHECKIN_REWARDS } from './lib'
+import { supabase, supabaseReady, rp, ageOf, ICEBREAKERS, VIBES, PLUS_PACKAGES, COIN_PACKAGES, CHECKIN_REWARDS, CITIES } from './lib'
 
 type Profile = {
   id: string; username: string; display_name: string; birth_date: string; gender: string
@@ -163,7 +163,7 @@ function Onboarding({ user, onDone }: { user: User; onDone: () => void }) {
           <option value="perempuan">Perempuan</option><option value="laki-laki">Laki-laki</option>
         </select>
         <p className="muted small">Tanggal lahir dan gender terkunci setelah disimpan.</p>
-        <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} placeholder="Contoh: Jakarta" />
+        <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} placeholder="Contoh: Jakarta" list="kota-list" /><datalist id="kota-list">{CITIES.map(c => <option key={c} value={c} />)}</datalist>
         <label>Tag vibe kamu</label>
         <div>{VIBES.map(v => <span key={v} className={'chip' + (vibe.includes(v) ? ' on' : '')}
           onClick={() => setVibe(vibe.includes(v) ? vibe.filter(x => x !== v) : [...vibe, v].slice(0, 5))}>{v}</span>)}</div>
@@ -668,7 +668,7 @@ function Settings({ profile, reload, setNotice, back }: { profile: Profile; relo
     <div className="card"><h2>Edit profil</h2>
       <label>Nama tampil</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
       <label>Username</label><input value={f.username} onChange={e => setF({ ...f, username: e.target.value.toLowerCase() })} />
-      <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} />
+      <label>Kota</label><input value={f.city} onChange={e => setF({ ...f, city: e.target.value })} list="kota-list" /><datalist id="kota-list">{CITIES.map(c => <option key={c} value={c} />)}</datalist>
       <p className="muted small">Tanggal lahir ({profile.birth_date}) dan gender terkunci.</p>
       <label>Tag vibe</label>
       <div>{VIBES.map(v => <span key={v} className={'chip' + (f.vibe.includes(v) ? ' on' : '')}

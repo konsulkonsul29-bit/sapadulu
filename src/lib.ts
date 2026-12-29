@@ -29,3 +29,5 @@ export const COIN_PACKAGES = [
   { id: 'coins575', coins: 575, price: 50000 },
   { id: 'coins1200', coins: 1200, price: 100000 },
 ]
+
+export const CITIES = ['Jakarta','Bogor','Depok','Tangerang','Bekasi','Bandung','Semarang','Yogyakarta','Surabaya','Malang','Solo','Medan','Palembang','Makassar','Denpasar','Balikpapan','Samarinda','Pontianak','Banjarmasin','Manado','Padang','Pekanbaru','Batam','Lampung','Aceh','Jambi','Bengkulu','Mataram','Kupang','Jayapura','Cirebon','Kediri','Jember','Purwokerto','Tegal','Sukabumi','Karawang','Cikarang','Cilegon','Serang']
