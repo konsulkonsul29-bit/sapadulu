@@ -740,7 +740,7 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     </div>}
     <h3>Chat yang lagi jalan</h3>
     {!activeChats.length && <p className="muted">Tidak ada chat aktif.</p>}
-    {activeChats.map(c => <div key={c.id} className="card"><p><b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
+    {activeChats.map(c => <div key={c.id} className="card"><p>{c.last_at && Date.now() - new Date(c.last_at).getTime() < 5 * 60 * 1000 ? '🟢 Lagi chat sekarang · ' : ''}<b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
       <p className="muted small">Mulai {new Date(c.created_at).toLocaleString('id-ID')}{c.last_at ? ` · terakhir ${new Date(c.last_at).toLocaleString('id-ID')}` : ''}</p>
       {!chatMsgs[c.id] && <button className="small ghost" onClick={async () => { const { data, error } = await supabase!.rpc('admin_chat_messages', { p_chat: c.id }); if (error) setNotice('Gagal memuat chat: ' + error.message); else setChatMsgs({ ...chatMsgs, [c.id]: data ?? [] }) }}>Lihat isi chat</button>}
       {chatMsgs[c.id]?.map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)}
