@@ -690,9 +690,12 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [purchases, setPurchases] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
   const [reportChat, setReportChat] = useState<Record<string, any[]>>({})
+  const [stats, setStats] = useState<any>(null)
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
+    const { data: st } = await supabase!.rpc('admin_stats')
+    if (st?.[0]) setStats(st[0])
     const { data: r, error: e2 } = await supabase!.rpc('admin_list_reports')
     if (e2) setNotice('Gagal memuat report: ' + e2.message); setReports(r ?? [])
   }, [])
@@ -706,6 +709,17 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     <h2>Panel Admin</h2>
     <p className="muted small">Cocokkan nominal unik dengan mutasi QRIS resmi, bukan screenshot. Setujui hanya kalau dana benar-benar masuk.</p>
     <button className="small ghost" onClick={load}>Refresh</button>
+    {stats && <div className="card" style={{ background: 'linear-gradient(135deg,#fff3c4,#ffe082)', border: '1px solid #f2d57e' }}>
+      <b>📊 Keadaan sekarang</b>
+      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 18 }}>
+        <span>🟢 Online<br /><b style={{ fontSize: 24 }}>{stats.online_now}</b></span>
+        <span>⏳ Antre matching<br /><b style={{ fontSize: 24 }}>{stats.in_queue}</b></span>
+        <span>💬 Chat berjalan<br /><b style={{ fontSize: 24 }}>{stats.active_chats}</b></span>
+        <span>👑 SapaPlus aktif<br /><b style={{ fontSize: 24 }}>{stats.plus_users}</b></span>
+        <span>👥 Total user<br /><b style={{ fontSize: 24 }}>{stats.total_users}</b></span>
+      </div>
+      <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
+    </div>}
     <h3>Pembelian</h3>
     {!purchases.length && <p className="muted">Belum ada pembelian.</p>}
     {purchases.map(p => (
