@@ -374,12 +374,12 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
           </div></div>
       )}
       {ended ? (
-        <div className="card" style={{ textAlign: 'center', background: 'linear-gradient(135deg,#fff8e1,#ffecb3)', border: '1px solid #f2d57e' }}>
-          <div style={{ fontSize: 34 }}>👋</div>
-          <p style={{ margin: '6px 0 2px' }}><b>Sapaan selesai.</b></p>
-          {msgs.length > 0 && (() => { const mins = Math.max(1, Math.round((new Date(msgs[msgs.length-1].created_at).getTime() - new Date(msgs[0].created_at).getTime()) / 60000)); return <p className="muted" style={{ margin: '0 0 4px' }}>Kalian ngobrol {mins} menit · {msgs.length} pesan. Lumayan juga ya.</p> })()}
+        <div className="card" style={{ textAlign: 'center', background: 'linear-gradient(135deg,#fff3c4,#ffd54d)', border: '2px solid #f5b301', boxShadow: '0 10px 28px rgba(245,179,1,.35)', padding: 26 }}>
+          <div style={{ fontSize: 44 }}>👋</div>
+          <p style={{ margin: '6px 0 2px', fontSize: 22 }}><b>Sapaan selesai.</b></p>
+          {msgs.length > 0 && (() => { const mins = Math.max(1, Math.round((new Date(msgs[msgs.length-1].created_at).getTime() - new Date(msgs[0].created_at).getTime()) / 60000)); return <p style={{ margin: '8px 0', fontSize: 19 }}><b>Kalian ngobrol {mins} menit · {msgs.length} pesan.</b><br /><span className="muted small">Lumayan juga ya.</span></p> })()}
           <p className="muted small">Mau kenalan lagi sama orang baru?</p>
-          <button className="dark" onClick={back}>Lanjut obrolan</button>
+          <button className="dark" style={{ fontSize: 17, padding: '14px 28px' }} onClick={back}>Lanjut obrolan</button>
         </div>
       ) : (
         <div className="composer">
