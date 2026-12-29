@@ -691,6 +691,7 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [reports, setReports] = useState<any[]>([])
   const [reportChat, setReportChat] = useState<Record<string, any[]>>({})
   const [stats, setStats] = useState<any>(null)
+  const [buyFilter, setBuyFilter] = useState<'semua' | 'approved' | 'menunggu' | 'rejected'>('menunggu')
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
@@ -721,8 +722,13 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
       <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
     </div>}
     <h3>Pembelian</h3>
-    {!purchases.length && <p className="muted">Belum ada pembelian.</p>}
-    {purchases.map(p => (
+    <div className="row" style={{ margin: '8px 0', flexWrap: 'wrap' }}>
+      {([['menunggu', '⏳ Menunggu acc'], ['approved', '✅ Sudah bayar'], ['rejected', '❌ Ditolak'], ['semua', 'Semua']] as const).map(([id, label]) => (
+        <button key={id} className={buyFilter === id ? 'small' : 'small ghost'} onClick={() => setBuyFilter(id)}>{label}</button>
+      ))}
+    </div>
+    {(() => { const rows = purchases.filter(p => buyFilter === 'semua' || (buyFilter === 'menunggu' ? (p.status === 'pending' || p.status === 'paid_claimed') : p.status === buyFilter)); return rows.length ? null : <p className="muted">Tidak ada pembelian di filter ini.</p> })()}
+    {purchases.filter(p => buyFilter === 'semua' || (buyFilter === 'menunggu' ? (p.status === 'pending' || p.status === 'paid_claimed') : p.status === buyFilter)).map(p => (
       <div key={p.id} className="card">
         <p><b>@{p.username}</b> · {p.kind === 'plus' ? `SapaPlus ${p.days} hari` : `${p.coins} Koin`} · transfer <b>{rp(p.transfer_amount)}</b> · <span className="badge">{p.status === 'paid_claimed' ? 'sudah bayar, cek mutasi' : p.status}</span></p>
         <p className="muted small">{p.email} · {new Date(p.created_at).toLocaleString('id-ID')} · kedaluwarsa {new Date(p.expires_at).toLocaleString('id-ID')}{p.paid_claimed_at ? ` · klik sudah bayar ${new Date(p.paid_claimed_at).toLocaleString('id-ID')}` : ''}</p>
