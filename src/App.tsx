@@ -300,6 +300,8 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
   const [text, setText] = useState('')
   const [req, setReq] = useState<FriendReq | null>(null)
   const [ended, setEnded] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const typingCh = useRef<any>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -316,10 +318,12 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
   useEffect(() => {
     load()
     const ch = supabase!.channel('chat-' + chatId)
+      .on('broadcast', { event: 'typing' }, ({ payload }: any) => { if (payload?.from !== me.id) { setTyping(true); setTimeout(() => setTyping(false), 2500) } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, load)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: `chat_id=eq.${chatId}` }, load)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chats', filter: `id=eq.${chatId}` }, load)
       .subscribe()
+    typingCh.current = ch
     const t = setInterval(load, 10000)
     return () => { supabase!.removeChannel(ch); clearInterval(t) }
   }, [chatId, load])
@@ -357,6 +361,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
             <span className="time">{new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}{m.sender === me.id ? (m.read_at ? ' ✓✓' : ' ✓') : ''}</span>
           </div>
         ))}
+        {typing && <div className="bubble" style={{ opacity: .75 }}>sedang mengetik…</div>}
         <div ref={bottom} />
       </div>
       {anon && !ended && (
@@ -386,7 +391,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         </div>
       ) : (
         <div className="composer">
-          <input value={text} onChange={e => setText(e.target.value)} placeholder="Tulis pesan…"
+          <input value={text} onChange={e => { setText(e.target.value); typingCh.current?.send({ type: 'broadcast', event: 'typing', payload: { from: me.id } }) }} placeholder="Tulis pesan…"
             onKeyDown={e => { if (e.key === 'Enter') send(text) }} />
           <button onClick={() => send(text)} disabled={!text.trim()}>Kirim</button>
         </div>
