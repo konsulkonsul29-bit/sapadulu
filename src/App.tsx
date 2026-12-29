@@ -729,6 +729,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
         <span>💬 Chat berjalan<br /><b style={{ fontSize: 24 }}>{stats.active_chats}</b></span>
         <span>👑 SapaPlus aktif<br /><b style={{ fontSize: 24 }}>{stats.plus_users}</b></span>
         <span>👥 Total user<br /><b style={{ fontSize: 24 }}>{stats.total_users}</b></span>
+        <span>📧 Daftar email<br /><b style={{ fontSize: 24 }}>{stats.registered_users ?? '-'}</b></span>
+        <span>⏱️ Coba 24 jam<br /><b style={{ fontSize: 24 }}>{stats.guest_users ?? '-'}</b></span>
       </div>
       <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
     </div>}
