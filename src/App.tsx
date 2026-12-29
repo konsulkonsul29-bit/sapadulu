@@ -357,7 +357,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <div ref={bottom} />
       </div>
       {anon && !ended && (
-        <div className="row" style={{ padding: '6px 0', flexWrap: 'nowrap', overflowX: 'auto' }}>
+        <div className="row" style={{ padding: '6px 0' }}>
           {req?.status === 'pending'
             ? <span className="chip">⏳ Menunggu jawaban ajakan jadi Teman… kalau chat berakhir, permintaan batal otomatis.</span>
             : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Ajakan jadi Teman terkirim.')}>➕ Jadi Teman</button>}
