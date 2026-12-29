@@ -250,7 +250,7 @@ function SapaTab({ profile, isAdmin, openChat, setNotice, goPlus, goAdmin }: { p
         <p className="muted">Matching acak, anonim. Lawan cuma lihat gender dan umur persis kamu{isPlus(profile) && profile.silent_mode ? ' — Mode Senyap kamu aktif, jadi keduanya disembunyikan' : ''}.</p>
         {searching ? (<>
           <p><b>Lagi nyari lawan ngobrol…</b></p>
-          <p className="muted small">{isPlus(profile) ? 'SapaPlus: kamu prioritas antrean.' : 'SapaPlus bikin kamu prioritas antrean.'}</p>
+          {isPlus(profile) ? <p className="muted small">SapaPlus: kamu prioritas antrean.</p> : <p className="muted small">Mau pilih gender dan kota lawan chat? <button className="small" onClick={goPlus}>Upgrade ke SapaPlus</button></p>}
           <button className="danger" onClick={stop}>Batalkan</button>
         </>) : <button className="dark" style={{ fontSize: 19, padding: '16px 40px' }} onClick={start}>Mulai chat</button>}
       </div>
