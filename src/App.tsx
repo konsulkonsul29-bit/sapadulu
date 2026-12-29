@@ -377,7 +377,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <div className="card" style={{ textAlign: 'center', background: 'linear-gradient(135deg,#fff8e1,#ffecb3)', border: '1px solid #f2d57e' }}>
           <div style={{ fontSize: 34 }}>👋</div>
           <p style={{ margin: '6px 0 2px' }}><b>Sapaan selesai.</b></p>
-          {msgs.length > 1 && (() => { const mins = Math.max(1, Math.round((new Date(msgs[msgs.length-1].created_at).getTime() - new Date(msgs[0].created_at).getTime()) / 60000)); return <p className="muted" style={{ margin: '0 0 4px' }}>Kalian ngobrol {mins} menit · {msgs.length} pesan. Lumayan juga ya.</p> })()}
+          {msgs.length > 0 && (() => { const mins = Math.max(1, Math.round((new Date(msgs[msgs.length-1].created_at).getTime() - new Date(msgs[0].created_at).getTime()) / 60000)); return <p className="muted" style={{ margin: '0 0 4px' }}>Kalian ngobrol {mins} menit · {msgs.length} pesan. Lumayan juga ya.</p> })()}
           <p className="muted small">Mau kenalan lagi sama orang baru?</p>
           <button className="dark" onClick={back}>Lanjut obrolan</button>
         </div>
