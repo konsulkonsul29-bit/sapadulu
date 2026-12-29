@@ -357,7 +357,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         <div ref={bottom} />
       </div>
       {anon && !ended && (
-        <div className="row" style={{ padding: '6px 0' }}>
+        <div className="row" style={{ padding: '6px 0', flexWrap: 'nowrap', overflowX: 'auto' }}>
           {req?.status === 'pending'
             ? <span className="chip">⏳ Menunggu jawaban ajakan jadi Teman… kalau chat berakhir, permintaan batal otomatis.</span>
             : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Ajakan jadi Teman terkirim.')}>➕ Jadi Teman</button>}
@@ -383,7 +383,6 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
         </div>
       ) : (
         <div className="composer">
-          <button className="ghost" title="Stiker spesial 5 Koin" onClick={() => send('Stiker spesial buat kamu!', 'sticker')}>🌟</button>
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Tulis pesan…"
             onKeyDown={e => { if (e.key === 'Enter') send(text) }} />
           <button onClick={() => send(text)} disabled={!text.trim()}>Kirim</button>
