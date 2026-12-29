@@ -306,7 +306,8 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
     const { data: p } = await supabase!.rpc('chat_partner', { p_chat: chatId })
     if (p?.[0]) { setPartner(p[0] as Partner); setEnded((p[0] as Partner).status === 'ended') }
     const { data: m } = await supabase!.from('messages').select('*').eq('chat_id', chatId).order('created_at')
-    setMsgs((m as Msg[]) ?? [])
+    const rows = ((m as Msg[]) ?? []).filter((x, i, a) => a.findIndex(y => y.id === x.id) === i)
+    setMsgs(rows)
     const { data: r } = await supabase!.from('friend_requests').select('*').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(1)
     setReq((r?.[0] as FriendReq) ?? null)
   }, [chatId])
@@ -325,8 +326,9 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
 
   const send = async (body: string, kind = 'text') => {
     if (!body.trim()) return
+    setText('')
     const { error } = await supabase!.rpc('send_message', { p_chat: chatId, p_body: body, p_kind: kind })
-    if (error) setNotice(error.message.includes('Pesan ditolak') ? 'Pesan ditolak karena tidak boleh kirim link atau kata kasar.' : error.message); else { setText(''); load() }
+    if (error) setNotice(error.message.includes('Pesan ditolak') ? 'Pesan ditolak karena tidak boleh kirim link atau kata kasar.' : error.message); else load()
   }
   const act = async (fn: string, args: Record<string, unknown>, ok: string) => {
     const { error } = await supabase!.rpc(fn, args)
