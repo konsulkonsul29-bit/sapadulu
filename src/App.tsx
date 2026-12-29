@@ -703,6 +703,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [reportChat, setReportChat] = useState<Record<string, any[]>>({})
   const [stats, setStats] = useState<any>(null)
   const [buyFilter, setBuyFilter] = useState<'semua' | 'approved' | 'menunggu' | 'rejected'>('menunggu')
+  const [activeChats, setActiveChats] = useState<any[]>([])
+  const [chatMsgs, setChatMsgs] = useState<Record<string, any[]>>({})
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
@@ -710,6 +712,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
     if (st?.[0]) setStats(st[0])
     const { data: r, error: e2 } = await supabase!.rpc('admin_list_reports')
     if (e2) setNotice('Gagal memuat report: ' + e2.message); setReports(r ?? [])
+    const { data: ac } = await supabase!.rpc('admin_active_chats')
+    setActiveChats(ac ?? [])
   }, [])
   useEffect(() => { load() }, [load])
   const decide = async (id: string, approve: boolean) => {
@@ -734,6 +738,13 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
       </div>
       <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
     </div>}
+    <h3>Chat yang lagi jalan</h3>
+    {!activeChats.length && <p className="muted">Tidak ada chat aktif.</p>}
+    {activeChats.map(c => <div key={c.id} className="card"><p><b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
+      <p className="muted small">Mulai {new Date(c.created_at).toLocaleString('id-ID')}{c.last_at ? ` · terakhir ${new Date(c.last_at).toLocaleString('id-ID')}` : ''}</p>
+      {!chatMsgs[c.id] && <button className="small ghost" onClick={async () => { const { data, error } = await supabase!.rpc('admin_chat_messages', { p_chat: c.id }); if (error) setNotice('Gagal memuat chat: ' + error.message); else setChatMsgs({ ...chatMsgs, [c.id]: data ?? [] }) }}>Lihat isi chat</button>}
+      {chatMsgs[c.id]?.map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)}
+    </div>)}
     <h3>Pembelian</h3>
     <div className="row" style={{ margin: '8px 0', flexWrap: 'wrap' }}>
       {([['menunggu', '⏳ Menunggu acc'], ['approved', '✅ Sudah bayar'], ['rejected', '❌ Ditolak'], ['semua', 'Semua']] as const).map(([id, label]) => (
