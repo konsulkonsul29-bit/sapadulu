@@ -204,6 +204,7 @@ function SapaTab({ profile, isAdmin, openChat, setNotice, goPlus, goAdmin }: { p
   useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
   const [pendingPay, setPendingPay] = useState<{ transfer_amount: number; status: string; kind: string } | null>(null)
   const [adminPending, setAdminPending] = useState(0)
+  const [histFilter, setHistFilter] = useState<'semua' | 'approved' | 'menunggu' | 'rejected'>('semua')
   useEffect(() => {
     if (!isAdmin) return
     const check = async () => {
@@ -446,11 +447,35 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
   )
 }
 
+function PurchaseHistory({ wallet, filter, setFilter }: { wallet: Wallet | null; filter: string; setFilter: (f: 'semua' | 'approved' | 'menunggu' | 'rejected') => void }) {
+  const all = (wallet?.purchases ?? []).filter(p => p.status !== 'expired')
+  if (!all.length) return null
+  const rows = all.filter(p => filter === 'semua' || (filter === 'menunggu' ? (p.status === 'pending' || p.status === 'paid_claimed') : p.status === filter))
+  const chip = (id: 'semua' | 'approved' | 'menunggu' | 'rejected', label: string) => (
+    <button key={id} className={filter === id ? 'small' : 'small ghost'} onClick={() => setFilter(id)}>{label}</button>
+  )
+  return (
+    <div className="card"><b>Riwayat pembelian</b>
+      <div className="row" style={{ margin: '10px 0', flexWrap: 'wrap' }}>
+        {chip('semua', 'Semua')}{chip('approved', '✅ Berhasil')}{chip('menunggu', '⏳ Menunggu')}{chip('rejected', '❌ Ditolak')}
+      </div>
+      {rows.length ? rows.map(p => (
+        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
+          <span>{p.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'}<br /><span className="muted small">{rp(p.transfer_amount)}</span></span>
+          <span className="badge" style={{ background: p.status === 'approved' ? '#dff5df' : p.status === 'rejected' ? '#ffe1e1' : '#fff3c4' }}>
+            {p.status === 'approved' ? '✅ Berhasil' : p.status === 'rejected' ? '❌ Ditolak' : p.status === 'paid_claimed' ? '⏳ Tunggu admin' : '🕒 Belum bayar'}
+          </span>
+        </div>)) : <p className="muted small">Tidak ada riwayat di filter ini.</p>}
+    </div>
+  )
+}
+
 function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isAdmin: boolean; reload: () => void; setNotice: (s: string) => void }) {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [checkins, setCheckins] = useState<{ checkin_date: string; day_index: number }[]>([])
   const [section, setSection] = useState<'menu' | 'plus' | 'koin' | 'harian' | 'atur' | 'filter' | 'admin' | 'info'>(() => (sessionStorage.getItem('sapadulu-section') as 'atur') || 'menu')
   const [adminPending, setAdminPending] = useState(0)
+  const [histFilter, setHistFilter] = useState<'semua' | 'approved' | 'menunggu' | 'rejected'>('semua')
   useEffect(() => {
     const target = sessionStorage.getItem('sapadulu-section')
     if (target === 'plus' || target === 'filter' || target === 'admin') { setSection(target); sessionStorage.removeItem('sapadulu-section') }
@@ -497,13 +522,7 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     <div className="card"><b>Atau tukar koin</b><p className="muted small">40 Koin Sapa = SapaPlus 1 hari. Saldo kamu: {wallet?.balance ?? 0} Koin.</p>
       <button onClick={() => { if (confirm('Tukar 40 Koin jadi SapaPlus 1 hari?')) act('redeem_plus_day', {}, 'SapaPlus 1 hari aktif!') }}>Tukar 40 Koin</button></div>
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
-    {!!wallet?.purchases?.filter(p => p.status !== 'expired').length && <div className="card"><b>Riwayat pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => (
-        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
-          <span>{p.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'}<br /><span className="muted small">{rp(p.transfer_amount)}</span></span>
-          <span className="badge" style={{ background: p.status === 'approved' ? '#dff5df' : p.status === 'rejected' ? '#ffe1e1' : '#fff3c4' }}>
-            {p.status === 'approved' ? '✅ Aktif' : p.status === 'rejected' ? '❌ Ditolak' : p.status === 'paid_claimed' ? '⏳ Tunggu admin' : '🕒 Belum bayar'}
-          </span>
-        </div>))}</div>}
+    <PurchaseHistory wallet={wallet} filter={histFilter} setFilter={setHistFilter} />
     <p className="muted small">Pembayaran via QRIS: ajukan paket, scan QRIS, transfer nominal unik persis, admin konfirmasi dana masuk, SapaPlus aktif.</p>
   </>)
 
@@ -517,14 +536,8 @@ function AkuTab({ profile, isAdmin, reload, setNotice }: { profile: Profile; isA
     </div>
     <div className="card"><b>Riwayat</b>
       {wallet?.ledger?.length ? wallet.ledger.map((l, i) => <p key={i} className="spread"><span>{l.reason}</span><b>{l.amount > 0 ? '+' : ''}{l.amount}</b></p>) : <p className="muted">Belum ada mutasi.</p>}
-      {!!wallet?.purchases?.filter(p => p.status !== 'expired').length && <><b>Pengajuan pembelian</b>{wallet.purchases.filter(p => p.status !== 'expired').map(p => (
-        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid #f3ead2' }}>
-          <span>{p.kind === 'plus' ? 'SapaPlus' : 'Koin Sapa'}<br /><span className="muted small">{rp(p.transfer_amount)}</span></span>
-          <span className="badge" style={{ background: p.status === 'approved' ? '#dff5df' : p.status === 'rejected' ? '#ffe1e1' : '#fff3c4' }}>
-            {p.status === 'approved' ? '✅ Aktif' : p.status === 'rejected' ? '❌ Ditolak' : p.status === 'paid_claimed' ? '⏳ Tunggu admin' : '🕒 Belum bayar'}
-          </span>
-        </div>))}</>}
     </div>
+    <PurchaseHistory wallet={wallet} filter={histFilter} setFilter={setHistFilter} />
     <QrisPay wallet={wallet} setNotice={setNotice} reloadWallet={loadWallet} />
   </>)
 
