@@ -301,6 +301,7 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
   const [req, setReq] = useState<FriendReq | null>(null)
   const [ended, setEnded] = useState(false)
   const [typing, setTyping] = useState(false)
+  const [showActions, setShowActions] = useState(true)
   const typingCh = useRef<any>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -366,12 +367,15 @@ function ChatView({ chatId, me, back, setNotice }: { chatId: string; me: Profile
       </div>
       {anon && !ended && (
         <div className="row" style={{ padding: '6px 0' }}>
+          <button className="small ghost" onClick={() => setShowActions(!showActions)}>{showActions ? '⌄' : '›'}</button>
+          {showActions && <>
           {req?.status === 'pending'
             ? <span className="chip">⏳ Menunggu jawaban ajakan jadi Teman… kalau chat berakhir, permintaan batal otomatis.</span>
             : <button className="small" onClick={() => act('request_friend', { p_chat: chatId }, 'Ajakan jadi Teman terkirim.')}>➕ Jadi Teman</button>}
           <button className="small ghost" onClick={() => send(ICEBREAKERS[Math.floor(Math.random() * ICEBREAKERS.length)], 'icebreaker')}>🎣 Pancingan obrolan</button>
           <button className="small ghost" onClick={() => { const r = prompt('Alasan report:'); if (r) act('report_user', { p_chat: chatId, p_reason: r }, 'Report terkirim dan chat diakhiri. Terima kasih.') }}>🚩 Report</button>
           <button className="small ghost" onClick={() => { if (confirm('Block lawan ini? Chat akan berakhir.')) act('block_user', { p_chat: chatId }, 'Sudah diblokir.') }}>⛔ Block</button>
+          </>}
         </div>
       )}
       {req?.status === 'pending' && req.to_user === me.id && (
