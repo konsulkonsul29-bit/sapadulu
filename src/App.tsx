@@ -709,6 +709,7 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [openChats, setOpenChats] = useState<Record<string, boolean>>({})
   const [chatTab, setChatTab] = useState<'aktif' | 'selesai'>('aktif')
   const [chatDate, setChatDate] = useState('')
+  const [adminTab, setAdminTab] = useState<'chat' | 'pembelian' | 'report'>('chat')
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
@@ -744,6 +745,12 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
       </div>
       <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
     </div>}
+    <div className="row" style={{ margin: '14px 0', flexWrap: 'wrap' }}>
+      <button className={adminTab === 'chat' ? 'small' : 'small ghost'} onClick={() => setAdminTab('chat')}>💬 Chat</button>
+      <button className={adminTab === 'pembelian' ? 'small' : 'small ghost'} onClick={() => setAdminTab('pembelian')}>🛒 Pembelian</button>
+      <button className={adminTab === 'report' ? 'small' : 'small ghost'} onClick={() => setAdminTab('report')}>🚩 Report</button>
+    </div>
+    {adminTab === 'chat' && <>
     <h3>Chat</h3>
     <div className="row" style={{ margin: '8px 0', flexWrap: 'wrap', alignItems: 'center' }}>
       <button className={chatTab === 'aktif' ? 'small' : 'small ghost'} onClick={() => setChatTab('aktif')}>🟢 Chat lagi jalan ({activeChats.length})</button>
@@ -763,6 +770,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
       <button className="small ghost" onClick={async () => { if (openChats[c.id]) { setOpenChats({ ...openChats, [c.id]: false }); return } if (!chatMsgs[c.id]) { const { data, error } = await supabase!.rpc('admin_chat_messages', { p_chat: c.id }); if (error) { setNotice('Gagal memuat chat: ' + error.message); return } setChatMsgs({ ...chatMsgs, [c.id]: data ?? [] }) } setOpenChats({ ...openChats, [c.id]: true }) }}>{openChats[c.id] ? 'Sembunyikan isi chat ⌄' : 'Lihat isi chat ›'}</button>
       {openChats[c.id] && chatMsgs[c.id]?.map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)}
     </div>)}
+    </>}
+    {adminTab === 'pembelian' && <>
     <h3>Pembelian</h3>
     <div className="row" style={{ margin: '8px 0', flexWrap: 'wrap' }}>
       {([['menunggu', '⏳ Menunggu acc'], ['approved', '✅ Sudah bayar'], ['rejected', '❌ Ditolak'], ['semua', 'Semua']] as const).map(([id, label]) => (
@@ -782,6 +791,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
         </div>}
       </div>
     ))}
+    </>}
+    {adminTab === 'report' && <>
     <h3>Report</h3>
     {!reports.length && <p className="muted">Belum ada report.</p>}
     {reports.map(r => <div key={r.id} className="card"><p><b>@{r.reporter}</b> melaporkan <b>@{r.reported}</b>: {r.reason}</p>
@@ -795,5 +806,6 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
         ? reportChat[r.id].map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)
         : <p className="muted small">Tidak ada pesan di chat ini.</p>)}
     </div>)}
+    </>}
   </>)
 }
