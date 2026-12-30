@@ -437,7 +437,7 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
       <h2>Bayar pakai QRIS</h2>
       <p>Transfer tepat <b style={{ fontSize: 22 }}>{rp(p.transfer_amount)}</b><br />
       <span className="muted small">Nominal unik, jangan dibulatkan.</span><br />{p.status === 'pending' && <b style={{ fontSize: 20 }}>⏳ Sisa waktu bayar {mm}:{ss}</b>}</p>
-      <img src="/qris.jpg" alt="QRIS 19 juta Kerja" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
+      <img src="/qris.jpg" alt="QRIS Sapa dulu" style={{ width: 'min(320px, 90%)', borderRadius: 16, border: '1px solid #eee' }} />
       <button className="ghost small" onClick={() => navigator.clipboard?.writeText(String(p.transfer_amount))}>📋 Salin nominal {rp(p.transfer_amount)}</button>
       {p.status === 'pending' ? (
         <div>
@@ -456,7 +456,7 @@ function QrisPay({ wallet, setNotice, reloadWallet }: { wallet: Wallet | null; s
       ) : (
         <p className="badge" style={{ background: '#fff3c4', padding: '8px 14px' }}>⏳ Konfirmasi diterima, tunggu admin memproses pembayaranmu</p>
       )}
-      <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun, masukkan nominal persis seperti di atas (kode uniknya jangan diubah, itu penanda pembayaranmu). Nama merchant: 19 juta Kerja, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu, biasanya dalam beberapa menit pada jam aktif. Simpan bukti bayarnya ya.</p>
+      <p className="muted small">Scan dengan aplikasi bank/e-wallet apa pun, masukkan nominal persis seperti di atas (kode uniknya jangan diubah, itu penanda pembayaranmu). Nama merchant: Sapa dulu, Service. Setelah bayar, admin cek mutasi dan mengaktifkan pembelianmu, biasanya dalam beberapa menit pada jam aktif. Simpan bukti bayarnya ya.</p>
     </div>
   )
 }
