@@ -707,6 +707,8 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
   const [endedChats, setEndedChats] = useState<any[]>([])
   const [chatMsgs, setChatMsgs] = useState<Record<string, any[]>>({})
   const [openChats, setOpenChats] = useState<Record<string, boolean>>({})
+  const [chatTab, setChatTab] = useState<'aktif' | 'selesai'>('aktif')
+  const [chatDate, setChatDate] = useState('')
   const load = useCallback(async () => {
     const { data, error } = await supabase!.rpc('admin_list_purchases')
     if (error) setNotice('Gagal memuat pembelian: ' + error.message); setPurchases(data ?? [])
@@ -742,16 +744,21 @@ function AdminPanel({ setNotice, back }: { setNotice: (s: string) => void; back:
       </div>
       <p className="muted small">Online = aktif dalam 2 menit terakhir. Klik Refresh buat angka terbaru.</p>
     </div>}
-    <h3>Chat yang lagi jalan</h3>
-    {!activeChats.length && <p className="muted">Tidak ada chat aktif.</p>}
-    {activeChats.map(c => <div key={c.id} className="card"><p>{c.last_at && Date.now() - new Date(c.last_at).getTime() < 5 * 60 * 1000 ? '🟢 Lagi chat sekarang · ' : ''}<b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
+    <h3>Chat</h3>
+    <div className="row" style={{ margin: '8px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+      <button className={chatTab === 'aktif' ? 'small' : 'small ghost'} onClick={() => setChatTab('aktif')}>🟢 Chat lagi jalan ({activeChats.length})</button>
+      <button className={chatTab === 'selesai' ? 'small' : 'small ghost'} onClick={() => setChatTab('selesai')}>⚪ History selesai ({endedChats.length})</button>
+      <input type="date" value={chatDate} onChange={e => setChatDate(e.target.value)} style={{ width: 'auto' }} />
+      {chatDate && <button className="small ghost" onClick={() => setChatDate('')}>Semua tanggal</button>}
+    </div>
+    {chatTab === 'aktif' && !activeChats.filter(c => !chatDate || new Date(c.last_at ?? c.created_at).toLocaleDateString('en-CA') === chatDate).length && <p className="muted">Tidak ada chat aktif di tanggal ini.</p>}
+    {chatTab === 'aktif' && activeChats.filter(c => !chatDate || new Date(c.last_at ?? c.created_at).toLocaleDateString('en-CA') === chatDate).map(c => <div key={c.id} className="card"><p>{c.last_at && Date.now() - new Date(c.last_at).getTime() < 5 * 60 * 1000 ? '🟢 Lagi chat sekarang · ' : ''}<b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
       <p className="muted small">Mulai {new Date(c.created_at).toLocaleString('id-ID')}{c.last_at ? ` · terakhir ${new Date(c.last_at).toLocaleString('id-ID')}` : ''}</p>
       <button className="small ghost" onClick={async () => { if (openChats[c.id]) { setOpenChats({ ...openChats, [c.id]: false }); return } if (!chatMsgs[c.id]) { const { data, error } = await supabase!.rpc('admin_chat_messages', { p_chat: c.id }); if (error) { setNotice('Gagal memuat chat: ' + error.message); return } setChatMsgs({ ...chatMsgs, [c.id]: data ?? [] }) } setOpenChats({ ...openChats, [c.id]: true }) }}>{openChats[c.id] ? 'Sembunyikan isi chat ⌄' : 'Lihat isi chat ›'}</button>
       {openChats[c.id] && chatMsgs[c.id]?.map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)}
     </div>)}
-    <h3>History chat yang sudah selesai</h3>
-    {!endedChats.length && <p className="muted">Belum ada chat selesai.</p>}
-    {endedChats.map(c => <div key={c.id} className="card"><p>⚪ Selesai · <b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
+    {chatTab === 'selesai' && !endedChats.filter(c => !chatDate || new Date(c.last_at ?? c.created_at).toLocaleDateString('en-CA') === chatDate).length && <p className="muted">Belum ada chat selesai di tanggal ini.</p>}
+    {chatTab === 'selesai' && endedChats.filter(c => !chatDate || new Date(c.last_at ?? c.created_at).toLocaleDateString('en-CA') === chatDate).map(c => <div key={c.id} className="card"><p>⚪ Selesai · <b>@{c.user_a}</b> ↔ <b>@{c.user_b}</b> · {c.kind === 'friend' ? 'Teman' : 'Anonim'} · {c.message_count} pesan</p>
       <p className="muted small">Mulai {new Date(c.created_at).toLocaleString('id-ID')}{c.last_at ? ` · terakhir ${new Date(c.last_at).toLocaleString('id-ID')}` : ''}</p>
       <button className="small ghost" onClick={async () => { if (openChats[c.id]) { setOpenChats({ ...openChats, [c.id]: false }); return } if (!chatMsgs[c.id]) { const { data, error } = await supabase!.rpc('admin_chat_messages', { p_chat: c.id }); if (error) { setNotice('Gagal memuat chat: ' + error.message); return } setChatMsgs({ ...chatMsgs, [c.id]: data ?? [] }) } setOpenChats({ ...openChats, [c.id]: true }) }}>{openChats[c.id] ? 'Sembunyikan isi chat ⌄' : 'Lihat isi chat ›'}</button>
       {openChats[c.id] && chatMsgs[c.id]?.map((m: any, i: number) => <p key={i} className="small"><b>@{m.sender}</b> <span className="muted">{new Date(m.created_at).toLocaleString('id-ID')}</span><br />{m.body}</p>)}
